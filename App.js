@@ -10,7 +10,7 @@ import * as Clipboard from 'expo-clipboard';
 import useGame from './services/useGame';
 import { api } from './services/LobbyService';
 import { attachSoundPlayer, playUiSound, setSoundEnabled as setSoundEffectsEnabled } from './services/soundEffects';
-import { applyBackendSuggestion, findDictionarySynonyms } from './services/wordSuggestions';
+import { applyBackendSuggestion, applyDictionaryTranslations, findDictionarySynonyms } from './services/wordSuggestions';
 import { generateFakeEnglish } from './services/fakeEnglishGenerator';
 import { formatOption } from './services/formatOption';
 import { shuffleWords } from './services/flashcards';
@@ -265,7 +265,10 @@ function Setup({ game, snap }) {
     const controller = new AbortController();
     setLookup({ status: 'loading', translations: [] });
     const timer = setTimeout(() => {
-      api.dictionary(game.session, prompt, controller.signal).then(result => setLookup({ status: 'ready', translations: result.translations }))
+      api.dictionary(game.session, prompt, controller.signal).then(result => {
+        setLookup({ status: 'ready', translations: result.translations });
+        setForm(current => applyDictionaryTranslations(current, result.translations, prompt));
+      })
         .catch(() => { if (!controller.signal.aborted) setLookup({ status: 'error', translations: [] }); });
     }, 350);
     return () => { clearTimeout(timer); controller.abort(); };
@@ -330,7 +333,7 @@ function Setup({ game, snap }) {
       const lockedCorrect = dictionaryCorrect || suggested?.index === i;
       const fakeOptionDisabled = !!suggested || !promptHasText || selectedCorrect === null || selectedCorrect === i || !options[selectedCorrect]?.trim();
       const optionInputStyle = lockedCorrect ? { backgroundColor: C.dictionaryFound, borderColor: C.dictionaryFoundBorder } : null;
-      return <View key={i} style={s.setupRow}><View style={{ flex: 1 }}><Input label={`Opzione ${i + 1}${suggested?.index === i ? ' · corretta (bloccata)' : dictionaryCorrect ? ' · corretta dal dizionario (bloccata)' : ''}${duplicateIndexes.includes(i) ? ' · duplicata' : ''}`} placeholder="Parola inglese" value={value} editable={!suggested} onChangeText={v => updateForm({ options: options.map((x, n) => n === i ? v : x) })} inputStyle={optionInputStyle} /></View><Pressable accessibilityRole="button" accessibilityLabel={`Genera opzione fake inglese ${i + 1}`} accessibilityHint={`Crea una variante meme di ${prompt}`} accessibilityState={{ disabled: fakeOptionDisabled }} disabled={fakeOptionDisabled} onPress={() => generateFakeOption(i)} style={({ pressed }) => [s.fakeOptionButton, fakeOptionDisabled && s.fakeOptionButtonDisabled, pressed && s.pressed]}><Text style={s.fakeOptionEmoji}>🤡</Text></Pressable><Pressable accessibilityRole="radio" accessibilityLabel={`Opzione ${i + 1} corretta`} accessibilityState={{ checked: selectedCorrect === i, disabled: !!suggested || dictionaryCorrectIndex !== null }} disabled={!!suggested || dictionaryCorrectIndex !== null} onPress={() => updateForm({ correct: i })} style={[s.radio, selectedCorrect === i && s.radioOn]}><MaterialCommunityIcons name={selectedCorrect === i ? 'check' : 'check-outline'} size={21} color={selectedCorrect === i ? 'white' : C.muted} /></Pressable></View>;
+      return <View key={i} style={s.setupRow}><View style={{ flex: 1 }}><Input label={`Opzione ${i + 1}${suggested?.index === i ? ' · corretta (bloccata)' : dictionaryCorrect ? ' · corretta dal dizionario (bloccata)' : ''}${duplicateIndexes.includes(i) ? ' · duplicata' : ''}`} placeholder="Parola inglese" value={value} editable={!suggested && !dictionaryCorrect} onChangeText={v => updateForm({ options: options.map((x, n) => n === i ? v : x) })} inputStyle={optionInputStyle} /></View><Pressable accessibilityRole="button" accessibilityLabel={`Genera opzione fake inglese ${i + 1}`} accessibilityHint={`Crea una variante meme di ${prompt}`} accessibilityState={{ disabled: fakeOptionDisabled }} disabled={fakeOptionDisabled} onPress={() => generateFakeOption(i)} style={({ pressed }) => [s.fakeOptionButton, fakeOptionDisabled && s.fakeOptionButtonDisabled, pressed && s.pressed]}><Text style={s.fakeOptionEmoji}>🤡</Text></Pressable><Pressable accessibilityRole="radio" accessibilityLabel={`Opzione ${i + 1} corretta`} accessibilityState={{ checked: selectedCorrect === i, disabled: !!suggested || dictionaryCorrectIndex !== null }} disabled={!!suggested || dictionaryCorrectIndex !== null} onPress={() => updateForm({ correct: i })} style={[s.radio, selectedCorrect === i && s.radioOn]}><MaterialCommunityIcons name={selectedCorrect === i ? 'check' : 'check-outline'} size={21} color={selectedCorrect === i ? 'white' : C.muted} /></Pressable></View>;
     })}
     {suggested && <Button kind="light" title="Passa alla compilazione manuale" icon="pencil-outline" onPress={() => { setForm(old => ({ ...old, suggested: null })); setReplaceConfirmation(false); }} />}
     {duplicateIndexes.length > 0 && <Notice color={C.coral}>Le opzioni {duplicateIndexes.map(index => index + 1).join(', ')} sono uguali. Inserisci parole diverse per continuare.</Notice>}

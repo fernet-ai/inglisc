@@ -112,6 +112,20 @@ function applyBackendSuggestion(form, suggestion) {
   };
 }
 
+function applyDictionaryTranslations(form, translations, expectedPrompt = form.prompt) {
+  if (form.suggested || normalize(form.prompt) !== normalize(expectedPrompt) || !Array.isArray(translations)) return form;
+  const matches = form.options.flatMap((option, index) => translations.some(item => normalize(item.translation) === normalize(option)) ? [index] : []);
+  if (matches.length === 1) return form.correct === matches[0] ? form : { ...form, correct: matches[0] };
+  if (matches.length > 1) return form;
+  const emptyIndex = form.options.findIndex(option => !normalize(option));
+  if (emptyIndex === -1) return form;
+  const answer = translations.find(item => typeof item.translation === 'string' && normalize(item.translation) && !form.options.some(option => normalize(option) === normalize(item.translation)));
+  if (!answer) return form;
+  const options = [...form.options];
+  options[emptyIndex] = answer.translation;
+  return { ...form, options, correct: emptyIndex };
+}
+
 // While a suggestion is active, only the four distractors can be edited.
 function updateSetupForm(form, changes) {
   if (form.suggested && (
@@ -126,4 +140,4 @@ function updateSetupForm(form, changes) {
   return updated;
 }
 
-module.exports = { WORDS, createSuggestionPicker, applySuggestion, applyBackendSuggestion, updateSetupForm, isPromptInDictionary, findDictionaryAnswerIndex, findDictionarySynonyms };
+module.exports = { WORDS, createSuggestionPicker, applySuggestion, applyBackendSuggestion, applyDictionaryTranslations, updateSetupForm, isPromptInDictionary, findDictionaryAnswerIndex, findDictionarySynonyms };

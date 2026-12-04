@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { WORDS, createSuggestionPicker, applySuggestion, applyBackendSuggestion, updateSetupForm, isPromptInDictionary, findDictionaryAnswerIndex, findDictionarySynonyms } = require('../services/wordSuggestions');
+const { WORDS, createSuggestionPicker, applySuggestion, applyBackendSuggestion, applyDictionaryTranslations, updateSetupForm, isPromptInDictionary, findDictionaryAnswerIndex, findDictionarySynonyms } = require('../services/wordSuggestions');
 const { generateFakeEnglishCandidates } = require('../services/fakeEnglishGenerator');
 const dictionary = require('../services/it-en-dictionary.json');
 
@@ -39,6 +39,31 @@ test('dictionary translation selects and locks its unique matching option', () =
   const form = { prompt, options, correct: 0, suggested: null };
   assert.equal(updateSetupForm(form, { options }).correct, 1);
   assert.equal(updateSetupForm({ ...form, correct: 1 }, { correct: 3 }).correct, 1);
+});
+
+test('dictionary lookup fills a blank option and selects a valid translation', () => {
+  const form = { ...emptyForm(), prompt: 'casa', options: ['cat', '', 'dog', '', ''] };
+  const translations = [{ translation: 'house', sense: 'abitazione' }, { translation: 'home', sense: 'domicilio' }];
+  const updated = applyDictionaryTranslations(form, translations, 'casa');
+  assert.deepEqual(updated.options, ['cat', 'house', 'dog', '', '']);
+  assert.equal(updated.correct, 1);
+});
+
+test('dictionary lookup selects an existing answer without replacing manual options', () => {
+  const form = { ...emptyForm(), prompt: 'casa', options: ['cat', 'HOME', 'dog', 'bird', 'fish'], correct: 0 };
+  const updated = applyDictionaryTranslations(form, [{ translation: 'house' }, { translation: 'home' }], 'casa');
+  assert.deepEqual(updated.options, form.options);
+  assert.equal(updated.correct, 1);
+});
+
+test('dictionary autofill skips ambiguous answers, full forms, and stale lookups', () => {
+  const translations = [{ translation: 'house' }, { translation: 'home' }];
+  const ambiguous = { ...emptyForm(), prompt: 'casa', options: ['house', 'home', '', '', ''] };
+  const full = { ...emptyForm(), prompt: 'casa', options: ['cat', 'dog', 'bird', 'fish', 'horse'] };
+  const changedPrompt = { ...emptyForm(), prompt: 'acqua' };
+  assert.equal(applyDictionaryTranslations(ambiguous, translations), ambiguous);
+  assert.equal(applyDictionaryTranslations(full, translations), full);
+  assert.equal(applyDictionaryTranslations(changedPrompt, translations, 'casa'), changedPrompt);
 });
 
 test('dictionary lookup returns Italian synonyms for the fake-English generator', () => {
