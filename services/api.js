@@ -66,6 +66,8 @@ function createClient(baseUrl, options = {}) {
     ROOM_FULL: 'La lobby è piena.', NEED_THREE_PLAYERS: 'Servono esattamente tre giocatori.',
     FORBIDDEN: 'Questa azione non è consentita al tuo ruolo.', ROOM_NOT_FOUND: 'Lobby non trovata, scaduta oppure codice non valido.',
     MESSAGES_FULL: 'La casella dei messaggi è piena. Riprova più tardi.',
+    AMBIGUOUS_OPTIONS: 'Ci sono più traduzioni note tra le opzioni. Sostituisci quelle concorrenti.',
+    LEXICON_UNAVAILABLE: 'Il dizionario non è disponibile. Riprova più tardi.',
   };
   async function request(path, { token, body, signal } = {}) {
     if (!/^https?:\/\/(?:[a-z0-9.-]+|\[[a-f0-9:]+\])(?::\d{1,5})?$/i.test(baseUrl)) {
@@ -103,6 +105,8 @@ function createClient(baseUrl, options = {}) {
     create: (nickname, roundCount = 3) => request('/lobby', { body: { nickname, roundCount } }),
     join: (code, nickname) => request(`${path(code)}/join`, { body: { nickname } }),
     snapshot: (session, signal) => request(path(session.code), { token: session.token, signal }),
+    suggestion: (session, difficulty, signal) => request(`${path(session.code)}/suggestion?difficulty=${encodeURIComponent(difficulty)}`, { token: session.token, signal }),
+    dictionary: (session, prompt, signal) => request(`${path(session.code)}/dictionary?prompt=${encodeURIComponent(prompt)}`, { token: session.token, signal }),
     action: (session, action, body = {}) => request(`${path(session.code)}/${action}`, { token: session.token, body }),
     activeUsers: () => request('/active'),
     openLobbies: () => request('/lobbies'),

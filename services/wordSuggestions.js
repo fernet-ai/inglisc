@@ -102,6 +102,16 @@ function applySuggestion(form, suggestion, random = Math.random) {
   };
 }
 
+function applyBackendSuggestion(form, suggestion) {
+  if (!suggestion || !Array.isArray(suggestion.options) || suggestion.options.length !== 5 ||
+      !Number.isInteger(suggestion.correctIndex) || suggestion.correctIndex < 0 || suggestion.correctIndex >= 5 ||
+      suggestion.options[suggestion.correctIndex] !== suggestion.translation) throw new Error('Suggerimento non valido.');
+  return {
+    ...form, prompt: suggestion.prompt, options: [...suggestion.options], correct: suggestion.correctIndex,
+    suggested: { index: suggestion.correctIndex, translation: suggestion.translation, synonyms: suggestion.synonyms || [], sense: suggestion.sense || '', wordRarityKnown: suggestion.wordRarityKnown },
+  };
+}
+
 // While a suggestion is active, only the four distractors can be edited.
 function updateSetupForm(form, changes) {
   if (form.suggested && (
@@ -116,4 +126,4 @@ function updateSetupForm(form, changes) {
   return updated;
 }
 
-module.exports = { WORDS, createSuggestionPicker, applySuggestion, updateSetupForm, isPromptInDictionary, findDictionaryAnswerIndex, findDictionarySynonyms };
+module.exports = { WORDS, createSuggestionPicker, applySuggestion, applyBackendSuggestion, updateSetupForm, isPromptInDictionary, findDictionaryAnswerIndex, findDictionarySynonyms };

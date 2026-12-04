@@ -77,7 +77,7 @@ Hai trovato una parola da ricordare? Salvala nel **Memo parole** dai risultati d
 - Hai un'idea o hai trovato un problema? Usa **Scrivimi** nella schermata iniziale.
 - Uscire durante una partita la interrompe per tutti e azzera i punteggi.
 
-I suggerimenti e le verifiche del dizionario utilizzano dati di [Wiktionary](https://www.wiktionary.org/) tramite [Kaikki.org/Wiktextract](https://kaikki.org/), disponibili con licenza [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Il dizionario esteso riutilizza contenuti di [Wiktionary](https://www.wiktionary.org/) estratti tramite [Kaikki.org/Wiktextract](https://kaikki.org/dictionary/Italian/) e dati di frequenza da [FrequencyWords](https://github.com/hermitdave/FrequencyWords), basati su [OpenSubtitles](https://opus.nlpl.eu/OpenSubtitles2018.php). Le fonti dichiarano licenza [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). I dati sono stati estratti, normalizzati, filtrati per le traduzioni inglesi e i relativi contesti, arricchiti con stime di frequenza e indicizzati in D1. Verificare che ogni distribuzione mantenga attribuzione, collegamento alla licenza, indicazione delle modifiche e gli obblighi ShareAlike applicabili; questa nota non costituisce parere legale.
 
 ---
 

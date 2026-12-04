@@ -1,10 +1,17 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { WORDS, createSuggestionPicker, applySuggestion, updateSetupForm, isPromptInDictionary, findDictionaryAnswerIndex, findDictionarySynonyms } = require('../services/wordSuggestions');
+const { WORDS, createSuggestionPicker, applySuggestion, applyBackendSuggestion, updateSetupForm, isPromptInDictionary, findDictionaryAnswerIndex, findDictionarySynonyms } = require('../services/wordSuggestions');
 const { generateFakeEnglishCandidates } = require('../services/fakeEnglishGenerator');
 const dictionary = require('../services/it-en-dictionary.json');
 
 const emptyForm = () => ({ prompt: '', options: ['', '', '', '', ''], correct: null, suggested: null });
+
+test('backend suggestion preserves all options, correct index and context', () => {
+  const form = applyBackendSuggestion(emptyForm(), { prompt: 'penna', translation: 'pen', options: ['cat', 'pen', 'dog', 'pennish', 'pennator'], correctIndex: 1, sense: 'scrivere' });
+  assert.equal(form.options[form.correct], 'pen');
+  assert.equal(form.suggested.sense, 'scrivere');
+  assert.throws(() => applyBackendSuggestion(emptyForm(), { translation: 'pen', options: ['cat', 'pen', 'dog', 'a', 'b'], correctIndex: 0 }));
+});
 
 test('offline dictionary has attribution and valid entries for every difficulty', () => {
   assert.equal(dictionary.metadata.license, 'CC BY-SA 4.0');

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, BackHandler, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, BackHandler, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
@@ -10,7 +10,7 @@ import * as Clipboard from 'expo-clipboard';
 import useGame from './services/useGame';
 import { api } from './services/LobbyService';
 import { attachSoundPlayer, playUiSound, setSoundEnabled as setSoundEffectsEnabled } from './services/soundEffects';
-import { applySuggestion, createSuggestionPicker, updateSetupForm, isPromptInDictionary, findDictionaryAnswerIndex, findDictionarySynonyms } from './services/wordSuggestions';
+import { applyBackendSuggestion, findDictionarySynonyms } from './services/wordSuggestions';
 import { generateFakeEnglish } from './services/fakeEnglishGenerator';
 import { formatOption } from './services/formatOption';
 import { shuffleWords } from './services/flashcards';
@@ -76,7 +76,6 @@ function RaritySlider({ value, onChange }) {
 }
 const nameOf = (snap, id) => snap.players.find(p => p.id === id)?.nickname || 'Giocatore';
 const optionOf = (round, id) => round.options.find(o => o.id === id)?.text || '—';
-const nextWordSuggestion = createSuggestionPicker();
 
 function ContactModal({ visible, onClose }) {
   const [message, setMessage] = useState('');
@@ -132,6 +131,7 @@ function Home({ game, open, onCoffeeThanks }) {
     <LinearGradient colors={C === DARK ? ['#37305F', '#25243E'] : ['#5142A2', '#403A79']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}><View style={s.heroTop}><Text style={s.heroTag}>DHE GREITEST GHEIM</Text><Text style={s.heroSpark}>✳</Text></View><Text style={s.heroTitle}>Speak English,{'\n'}play <Text style={{ color: C.heroAccent }}>InGliSc!</Text></Text><Text style={s.heroText}>Tre giocatori, cinque parole e una sola risposta giusta. Pronti a mettervi alla prova?</Text><View style={s.heroPill}><MaterialCommunityIcons name="account-group-outline" size={17} color={C.ink} /><Text style={s.heroPillText}>3 GIOCATORI  ·  3, 6, 9 O 12 MANCHE</Text></View></LinearGradient>
     <Card><Heading eyebrow="SI COMINCIA" title="Entra in gioco" subtitle="Scegli un nickname e completa la squadra con amici o bot." />
       <Input ref={nicknameInput} label="Il tuo nickname" placeholder="Come ti chiami?" value={nickname} onChangeText={setNickname} maxLength={30} autoCapitalize="words" />
+      <Input label="Codice lobby" placeholder="Es. ABC234" value={code} onChangeText={v => setCode(v.toUpperCase())} maxLength={6} autoCapitalize="characters" />
       <View style={s.lobbyList}><Text style={s.sectionTitle}>Lobby attive</Text>{game.openLobbies.length === 0 ? <Text style={s.helper}>Nessuna lobby attiva.</Text> : game.openLobbies.map(lobby => {
         const expanded = expandedLobby === lobby.code;
         const status = lobby.isInProgress ? 'Partita in corso' : lobby.joinable ? 'In attesa' : 'Completa';
@@ -140,7 +140,6 @@ function Home({ game, open, onCoffeeThanks }) {
           {expanded && <View style={s.lobbyDetails}><Text style={s.lobbyDetailsLabel}>Partecipanti</Text><Text style={s.lobbyDetailsNames}>{lobby.participantNames.join(' · ')}</Text>{!lobby.joinable && <Text style={s.lobbyUnavailableText}>Questa lobby non accetta altri giocatori.</Text>}</View>}
         </Pressable>;
       })}</View>
-      {game.openLobbies.length > 0 && <Input label="Codice lobby" placeholder="Es. ABC234" value={code} onChangeText={v => setCode(v.toUpperCase())} maxLength={6} autoCapitalize="characters" />}
       <Button kind={canJoin ? 'primary' : 'secondary'} title={valid ? 'Entra nella lobby' : 'Inserisci il nickname'} icon="arrow-right" disabled={!canJoin} onDisabledPress={!valid && !game.busy ? () => nicknameInput.current?.focus() : undefined} onPress={() => game.enter(code.trim(), nickname)} />
       <View style={s.divider}><View style={s.line} /><Text style={s.dividerText}>OPPURE CREA LOBBY</Text><View style={s.line} /></View>
       <View style={s.roundPicker}><View><Text style={s.label}>Numero di manche</Text><Text style={s.helper}>Puoi scegliere fino a 12 manche.</Text></View><View style={s.roundOptions}>{[3, 6, 9, 12].map(count => <Pressable key={count} accessibilityRole="radio" accessibilityState={{ checked: roundCount === count }} onPress={() => setRoundCount(count)} style={[s.roundOption, roundCount === count && s.roundOptionSelected]}><Text style={[s.roundOptionText, roundCount === count && s.roundOptionTextSelected]}>{count}</Text></Pressable>)}</View></View>
@@ -256,20 +255,39 @@ function Setup({ game, snap }) {
   const [form, setForm] = useState({ prompt: '', options: ['', '', '', '', ''], correct: null, suggested: null });
   const [replaceConfirmation, setReplaceConfirmation] = useState(false);
   const [difficulty, setDifficulty] = useState('facile');
+  const [lookup, setLookup] = useState({ status: 'idle', translations: [] });
+  const [suggestionBusy, setSuggestionBusy] = useState(false);
+  const [dictionaryError, setDictionaryError] = useState('');
   const { prompt, options, correct, suggested } = form;
   const promptHasText = Boolean(prompt.normalize('NFKC').trim());
-  const promptInDictionary = Boolean(suggested) || (promptHasText && isPromptInDictionary(prompt));
-  const dictionaryCorrectIndex = suggested ? suggested.index : findDictionaryAnswerIndex(prompt, options);
+  useEffect(() => {
+    if (suggested || !promptHasText || !game.session) { setLookup({ status: 'idle', translations: [] }); return; }
+    const controller = new AbortController();
+    setLookup({ status: 'loading', translations: [] });
+    const timer = setTimeout(() => {
+      api.dictionary(game.session, prompt, controller.signal).then(result => setLookup({ status: 'ready', translations: result.translations }))
+        .catch(() => { if (!controller.signal.aborted) setLookup({ status: 'error', translations: [] }); });
+    }, 350);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [prompt, promptHasText, suggested, game.session]);
+  const known = new Set(lookup.translations.map(item => item.translation_key));
+  const dictionaryMatches = options.flatMap((option, index) => known.has(option.normalize('NFKC').trim().toLowerCase()) ? [index] : []);
+  const promptInDictionary = Boolean(suggested) || lookup.translations.length > 0;
+  const dictionaryCorrectIndex = suggested ? suggested.index : dictionaryMatches.length === 1 ? dictionaryMatches[0] : null;
   const selectedCorrect = dictionaryCorrectIndex ?? correct;
-  const promptInputStyle = promptHasText ? {
+  const promptInputStyle = promptHasText && (suggested || lookup.status === 'ready') ? {
     backgroundColor: promptInDictionary ? C.dictionaryFound : C.dictionaryMissing,
     borderColor: promptInDictionary ? C.dictionaryFoundBorder : C.dictionaryMissingBorder,
   } : null;
-  const updateForm = changes => { setForm(old => updateSetupForm(old, changes)); setReplaceConfirmation(false); };
-  const suggest = () => {
-    const result = applySuggestion(form, nextWordSuggestion(difficulty));
-    setForm(result.form);
-    setReplaceConfirmation(false);
+  const updateForm = changes => { setForm(old => old.suggested ? old : { ...old, ...changes }); setReplaceConfirmation(false); };
+  const suggest = async () => {
+    if (suggestionBusy) return;
+    setSuggestionBusy(true); setDictionaryError(''); setReplaceConfirmation(false);
+    try {
+      const result = await api.suggestion(game.session, difficulty);
+      setForm(old => applyBackendSuggestion(old, result.suggestion));
+    } catch (error) { setDictionaryError(error.message || 'Impossibile generare il suggerimento.'); }
+    finally { setSuggestionBusy(false); }
   };
   const generateSuggestion = () => {
     const hasExistingContent = prompt.trim() || options.some(option => option.trim());
@@ -282,27 +300,31 @@ function Setup({ game, snap }) {
       prompt,
       answer: options[selectedCorrect],
       synonyms: suggested?.synonyms?.length ? suggested.synonyms : findDictionarySynonyms(prompt),
-      exclude: options,
+      exclude: [...options, ...lookup.translations.map(item => item.translation)],
     });
     if (fakeOption) updateForm({ options: options.map((option, optionIndex) => optionIndex === index ? fakeOption : option) });
   };
   const normalized = options.map(v => v.normalize('NFKC').trim());
   const duplicateIndexes = normalized.flatMap((value, index) => value && normalized.some((other, otherIndex) => otherIndex !== index && other.toLowerCase() === value.toLowerCase()) ? [index] : []);
-  const valid = prompt.normalize('NFKC').trim().length > 0 && normalized.every(Boolean) && duplicateIndexes.length === 0 && selectedCorrect !== null;
+  const valid = prompt.normalize('NFKC').trim().length > 0 && normalized.every(Boolean) && duplicateIndexes.length === 0 && selectedCorrect !== null && dictionaryMatches.length <= 1 && (suggested || lookup.status === 'ready');
   return <Card><Heading eyebrow="TOCCA A TE" title="Prepara la manche" subtitle="Scrivi un indizio in italiano e cinque opzioni inglesi diverse. Seleziona quella giusta: resterà segreta." />
-    <View style={s.suggestionPanel}><RaritySlider value={difficulty} onChange={setDifficulty} /><View style={s.suggestionButton}><Button kind="secondary" title="Genera suggerimento" icon="creation" onPress={generateSuggestion} /></View></View>
+    <View style={s.suggestionPanel}><RaritySlider value={difficulty} onChange={setDifficulty} /><View style={s.suggestionButton}><Button kind="secondary" title={suggestionBusy ? 'Generazione…' : 'Genera suggerimento'} icon="creation" disabled={suggestionBusy} onPress={generateSuggestion} /></View></View>
+    {!!dictionaryError && <Text accessibilityRole="alert" style={s.errorText}>{dictionaryError}</Text>}
     <Text style={s.helper}>Il suggerimento genera la parola e tutte e cinque le opzioni. Passa alla compilazione manuale per modificarle.</Text>
-    <Text style={s.helper}>Dati da Wiktionary tramite Kaikki.org/Wiktextract, licenza CC BY-SA 4.0.</Text>
+    <Text style={s.helper}>Fonti: <Text accessibilityRole="link" onPress={() => { void Linking.openURL('https://kaikki.org/dictionary/Italian/').catch(() => {}); }} style={s.attributionLink}>Wiktionary tramite Kaikki.org/Wiktextract</Text> e <Text accessibilityRole="link" onPress={() => { void Linking.openURL('https://github.com/hermitdave/FrequencyWords').catch(() => {}); }} style={s.attributionLink}>FrequencyWords (hermitdave, OpenSubtitles)</Text>. I dati sono stati estratti, normalizzati, filtrati e indicizzati; licenza <Text accessibilityRole="link" onPress={() => { void Linking.openURL('https://creativecommons.org/licenses/by-sa/4.0/').catch(() => {}); }} style={s.attributionLink}>CC BY-SA 4.0</Text>.</Text>
     {replaceConfirmation && <><Notice color={C.coral}>La nuova generazione sostituirà la parola e le opzioni già compilate.</Notice><View style={{ gap: 6 }}><Button kind="light" title="Mantieni la compilazione" icon="close" onPress={() => setReplaceConfirmation(false)} /><Button title="Sostituisci e genera" icon="creation" onPress={suggest} /></View></>}
     {suggested && (
       <>
         <Text style={s.helper}>Parola e opzioni generate sono bloccate. Passa alla compilazione manuale per rivederle e modificarle.</Text>
+        {!!suggested.sense && <Text style={s.helper}>Significato: {suggested.sense}</Text>}
+        {suggested.wordRarityKnown === false && <Text style={s.helper}>Frequenza della parola non disponibile.</Text>}
         {suggested.synonyms.length > 0 && <Text style={s.helper}>Possibili sinonimi: {suggested.synonyms.join(', ')}. Verifica che il significato sia adatto.</Text>}
       </>
     )}
-    <Input label="Parola o indizio italiano" placeholder="Es. gatto" value={prompt} editable={!suggested} onChangeText={v => updateForm({ prompt: v })} maxLength={120} inputStyle={promptInputStyle} accessibilityHint={!promptHasText ? undefined : promptInDictionary ? 'Parola presente nel dizionario Wiktionary.' : 'Parola non trovata nel dizionario Wiktionary.'} />
-    {promptHasText && <Text style={s.helper}>{promptInDictionary ? 'Presente nel dizionario Wiktionary.' : 'Non trovata nel dizionario Wiktionary.'}</Text>}
-    {promptHasText && dictionaryCorrectIndex === null && <Notice color={C.dictionaryMissing}>Parola e traduzione corretta non sono entrambe verificate nel dizionario. Se nessuno indovina, il paroliere otterrà al massimo 2 punti.</Notice>}
+    <Input label="Parola o indizio italiano" placeholder="Es. gatto" value={prompt} editable={!suggested} onChangeText={v => updateForm({ prompt: v })} maxLength={120} inputStyle={promptInputStyle} />
+    {promptHasText && <Text style={s.helper}>{suggested || lookup.status === 'ready' ? (promptInDictionary ? 'Presente nel dizionario Wiktionary.' : 'Non trovata nel dizionario Wiktionary.') : lookup.status === 'error' ? 'Dizionario non disponibile.' : 'Verifica del dizionario…'}</Text>}
+    {promptHasText && !suggested && lookup.status === 'ready' && dictionaryCorrectIndex === null && <Notice color={C.dictionaryMissing}>Parola e traduzione corretta non sono entrambe verificate nel dizionario. Se nessuno indovina, il paroliere otterrà al massimo 2 punti.</Notice>}
+    {dictionaryMatches.length > 1 && <Notice color={C.coral}>Più opzioni sono traduzioni note: lascia una sola risposta corretta.</Notice>}
     {options.map((value, i) => {
       const dictionaryCorrect = dictionaryCorrectIndex === i;
       const lockedCorrect = dictionaryCorrect || suggested?.index === i;
@@ -312,7 +334,7 @@ function Setup({ game, snap }) {
     })}
     {suggested && <Button kind="light" title="Passa alla compilazione manuale" icon="pencil-outline" onPress={() => { setForm(old => ({ ...old, suggested: null })); setReplaceConfirmation(false); }} />}
     {duplicateIndexes.length > 0 && <Notice color={C.coral}>Le opzioni {duplicateIndexes.map(index => index + 1).join(', ')} sono uguali. Inserisci parole diverse per continuare.</Notice>}
-    <Text style={s.helper}>{suggested || dictionaryCorrectIndex !== null ? '✓ La risposta corretta è selezionata automaticamente e bloccata.' : '✓ Indica la risposta corretta. Il server non verifica le traduzioni.'}</Text><Button title="Procedi" icon="arrow-right" disabled={!valid || game.busy} onPress={() => game.action('setup', { prompt, options, correctIndex: selectedCorrect })} />
+    <Text style={s.helper}>{suggested || dictionaryCorrectIndex !== null ? '✓ La risposta corretta è selezionata automaticamente e bloccata.' : '✓ Indica la risposta corretta.'}</Text><Button title="Procedi" icon="arrow-right" disabled={!valid || game.busy || suggestionBusy} onPress={() => game.action('setup', { prompt, options, correctIndex: selectedCorrect, ...(suggested?.sense ? { sense: suggested.sense } : {}) })} />
   </Card>;
 }
 
@@ -355,7 +377,7 @@ function RoundResult({ game, snap }) {
   const saved = game.memo.some(w => w.prompt === r.prompt && w.text === correct);
   const myGuess = r.guesses.find(guess => guess.playerId === snap.me);
   const myFinalAnswer = myGuess ? optionOf(r, myGuess.finalOptionId) : null;
-  return <><Card><Heading eyebrow={`MANCHE ${r.number} COMPLETATA`} title="La risposta era…" subtitle="Ecco come sono andate le scelte." /><Text style={s.resultPrompt}>Parola da tradurre: {r.prompt}</Text><View style={[s.prompt, { backgroundColor: C.green }]}><Text style={s.promptLabel}>Risposta corretta</Text><Text style={s.promptText}>{formatOption(correct)} ✨</Text></View>{myGuess && !myGuess.correct && <View style={[s.prompt, { backgroundColor: C.coral }]}><Text style={s.promptLabel}>Tua risposta definitiva:</Text><View style={s.rowBetween}><Text style={s.promptText}>{formatOption(myFinalAnswer)}</Text><Text accessibilityLabel="Risposta sbagliata" style={s.wrongAnswerMark}>❌</Text></View></View>}
+  return <><Card><Heading eyebrow={`MANCHE ${r.number} COMPLETATA`} title="La risposta era…" subtitle="Ecco come sono andate le scelte." /><Text style={s.resultPrompt}>Parola da tradurre: {r.prompt}</Text><View style={[s.prompt, { backgroundColor: C.green }]}><Text style={s.promptLabel}>Risposta corretta</Text><Text style={s.promptText}>{formatOption(correct)} ✨</Text>{!!r.sense && <Text style={s.body}>{r.sense}</Text>}</View>{myGuess && !myGuess.correct && <View style={[s.prompt, { backgroundColor: C.coral }]}><Text style={s.promptLabel}>Tua risposta definitiva:</Text><View style={s.rowBetween}><Text style={s.promptText}>{formatOption(myFinalAnswer)}</Text><Text accessibilityLabel="Risposta sbagliata" style={s.wrongAnswerMark}>❌</Text></View></View>}
     {r.guesses.map(g => <View key={g.playerId} style={s.resultRow}><View style={{ flex: 1 }}><View style={s.resultNameRow}><Text style={s.playerName}>{nameOf(snap, g.playerId)}</Text>{g.playerId === snap.me && <View style={s.youBadge}><Text style={s.youBadgeText}>(tu)</Text></View>}</View><Text style={s.body}>{formatOption(optionOf(r, g.initialOptionId))} → {formatOption(optionOf(r, g.finalOptionId))} · {g.changed ? 'cambiata' : 'invariata'} · {g.correct ? 'corretta' : 'errata'}</Text></View><Text style={s.points}>+{g.points}</Text></View>)}
     <View style={s.resultRow}><View style={[s.resultNameRow, { flex: 1 }]}><Text style={s.playerName}>{nameOf(snap, r.wordmasterId)} · paroliere</Text>{r.wordmasterId === snap.me && <View style={s.youBadge}><Text style={s.youBadgeText}>(tu)</Text></View>}</View><Text style={s.points}>+{r.wordmasterPoints}</Text></View>
     <Button kind="secondary" icon="bookmark-outline" title={saved ? 'Salvata nel memo' : 'Salva nel memo'} disabled={saved} onPress={() => game.saveWord(r)} />
@@ -488,16 +510,50 @@ export default function App() {
 
 function buildStyles() {
   return StyleSheet.create({
-    flashcardsPage: { gap: 18 }, flashcardsProgressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, flashcardsProgressText: { color: C.ink, fontSize: 15, fontWeight: '900' }, flashcardsProgressMuted: { color: C.muted, fontWeight: '700' }, flashcardsProgressLabel: { color: C.purple, fontSize: 10, fontWeight: '900', letterSpacing: 1 }, flashcardsTrack: { height: 7, overflow: 'hidden', borderRadius: 4, backgroundColor: C.pale }, flashcardsTrackFill: { height: '100%', borderRadius: 4, backgroundColor: C.primary },
-    flashcardStage: { width: '100%', maxWidth: 520, height: 340, alignSelf: 'center' }, flashcardFace: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden', borderRadius: 24, borderWidth: 1, padding: 24, justifyContent: 'space-between', backfaceVisibility: 'hidden', shadowColor: '#292543', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.15, shadowRadius: 18, elevation: 5 }, flashcardFront: { backgroundColor: C.primary, borderColor: C.primary }, flashcardBack: { backgroundColor: C.green, borderColor: C.dictionaryFoundBorder }, flashcardFaceTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, flashcardTag: { borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.16)', paddingHorizontal: 10, paddingVertical: 6 }, flashcardTagText: { color: C.heroAccent, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 }, flashcardTagBack: { borderRadius: 8, backgroundColor: C.white, paddingHorizontal: 10, paddingVertical: 6 }, flashcardTagBackText: { color: C.success, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 }, flashcardWord: { width: '100%', color: C.white, fontSize: 42, lineHeight: 50, fontWeight: '900', textAlign: 'center' }, flashcardTranslation: { width: '100%', color: C.ink, fontSize: 40, lineHeight: 48, fontWeight: '900', textAlign: 'center' }, flashcardHint: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7 }, flashcardHintText: { color: C.heroText, fontSize: 13, fontWeight: '700' }, flashcardHintBack: { color: C.muted, fontSize: 13, fontWeight: '700', textAlign: 'center' },
-    flashcardsChoices: { flexDirection: 'row', gap: 10 }, flashcardChoice: { flex: 1, minHeight: 58, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, paddingHorizontal: 9, borderRadius: 14 }, flashcardChoiceReview: { backgroundColor: C.coral }, flashcardChoiceKnown: { backgroundColor: C.green }, flashcardChoiceText: { color: C.ink, fontSize: 14, fontWeight: '900', textAlign: 'center' }, flashcardsInstruction: { minHeight: 22, color: C.muted, fontSize: 13, lineHeight: 20, textAlign: 'center' }, flashcardsEmptyIcon: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: C.pale },
-    flashcardsSummary: { alignItems: 'center' }, flashcardsSummaryIcon: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: C.green }, flashcardsScoreRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6 }, flashcardsScore: { color: C.ink, fontSize: 44, lineHeight: 50, fontWeight: '900' }, flashcardsScoreTotal: { color: C.muted, fontSize: 23, fontWeight: '700' }, flashcardsMissed: { width: '100%', gap: 8, marginTop: 6 }, flashcardsMissedRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, borderTopWidth: 1, borderColor: C.divider, paddingVertical: 9 }, flashcardsMissedWord: { flex: 1, color: C.ink, fontSize: 14, fontWeight: '800' }, flashcardsMissedTranslation: { flex: 1, color: C.muted, fontSize: 14, textAlign: 'right' }, flashcardsActions: { width: '100%', gap: 8 },
+    flashcardsPage: { gap: 18 },
+    flashcardsProgressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    flashcardsProgressText: { color: C.ink, fontSize: 15, fontWeight: '900' },
+    flashcardsProgressMuted: { color: C.muted, fontWeight: '700' },
+    flashcardsProgressLabel: { color: C.purple, fontSize: 10, fontWeight: '900', letterSpacing: 1 },
+    flashcardsTrack: { height: 7, overflow: 'hidden', borderRadius: 4, backgroundColor: C.pale },
+    flashcardsTrackFill: { height: '100%', borderRadius: 4, backgroundColor: C.primary },
+    flashcardStage: { width: '100%', maxWidth: 520, height: 340, alignSelf: 'center' },
+    flashcardFace: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden', borderRadius: 24, borderWidth: 1, padding: 24, justifyContent: 'space-between', backfaceVisibility: 'hidden', shadowColor: '#292543', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.15, shadowRadius: 18, elevation: 5 },
+    flashcardFront: { backgroundColor: C.primary, borderColor: C.primary },
+    flashcardBack: { backgroundColor: C.green, borderColor: C.dictionaryFoundBorder },
+    flashcardFaceTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    flashcardTag: { borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.16)', paddingHorizontal: 10, paddingVertical: 6 },
+    flashcardTagText: { color: C.heroAccent, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
+    flashcardTagBack: { borderRadius: 8, backgroundColor: C.white, paddingHorizontal: 10, paddingVertical: 6 },
+    flashcardTagBackText: { color: C.success, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
+    flashcardWord: { width: '100%', color: C.white, fontSize: 42, lineHeight: 50, fontWeight: '900', textAlign: 'center' },
+    flashcardTranslation: { width: '100%', color: C.ink, fontSize: 40, lineHeight: 48, fontWeight: '900', textAlign: 'center' },
+    flashcardHint: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7 },
+    flashcardHintText: { color: C.heroText, fontSize: 13, fontWeight: '700' },
+    flashcardHintBack: { color: C.muted, fontSize: 13, fontWeight: '700', textAlign: 'center' },
+    flashcardsChoices: { flexDirection: 'row', gap: 10 },
+    flashcardChoice: { flex: 1, minHeight: 58, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, paddingHorizontal: 9, borderRadius: 14 },
+    flashcardChoiceReview: { backgroundColor: C.coral },
+    flashcardChoiceKnown: { backgroundColor: C.green },
+    flashcardChoiceText: { color: C.ink, fontSize: 14, fontWeight: '900', textAlign: 'center' },
+    flashcardsInstruction: { minHeight: 22, color: C.muted, fontSize: 13, lineHeight: 20, textAlign: 'center' },
+    flashcardsEmptyIcon: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: C.pale },
+    flashcardsSummary: { alignItems: 'center' },
+    flashcardsSummaryIcon: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: C.green },
+    flashcardsScoreRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6 },
+    flashcardsScore: { color: C.ink, fontSize: 44, lineHeight: 50, fontWeight: '900' },
+    flashcardsScoreTotal: { color: C.muted, fontSize: 23, fontWeight: '700' },
+    flashcardsMissed: { width: '100%', gap: 8, marginTop: 6 },
+    flashcardsMissedRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, borderTopWidth: 1, borderColor: C.divider, paddingVertical: 9 },
+    flashcardsMissedWord: { flex: 1, color: C.ink, fontSize: 14, fontWeight: '800' },
+    flashcardsMissedTranslation: { flex: 1, color: C.muted, fontSize: 14, textAlign: 'right' },
+    flashcardsActions: { width: '100%', gap: 8 },
     quickSurface: { borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', shadowColor: '#292543', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 2 },
     contactBackdrop: { flex: 1, backgroundColor: 'rgba(20, 19, 35, 0.6)' }, contactScroll: { flexGrow: 1, justifyContent: 'center', padding: 20 }, contactPanel: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: C.white, borderRadius: 22, padding: 24, gap: 18, borderWidth: 1, borderColor: C.edge }, contactTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, contactIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: C.coral, alignItems: 'center', justifyContent: 'center' }, contactClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, contactHeading: { gap: 7 }, contactTitle: { color: C.ink, fontSize: 26, lineHeight: 32, fontWeight: '900' }, contactField: { gap: 8 }, contactInput: { minHeight: 150, paddingTop: 14 }, contactCount: { color: C.muted, fontSize: 12, textAlign: 'right' }, contactError: { color: C.errorInk, fontSize: 13, lineHeight: 19, fontWeight: '700' },
     coffeeToast: { position: 'absolute', bottom: 24, left: 16, right: 16, alignSelf: 'center', maxWidth: 480, minHeight: 54, borderRadius: 16, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 12, elevation: 10, shadowColor: '#000000', shadowOpacity: .2, shadowOffset: { width: 0, height: 4 }, shadowRadius: 12, zIndex: 100 }, coffeeToastText: { color: C.white, fontSize: 15, fontWeight: '800', textAlign: 'center' },
     safe: { flex: 1, backgroundColor: C.cream }, wakeBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.12)', alignItems: 'center', justifyContent: 'center' }, wakeSpinner: { width: 68, height: 68, borderRadius: 18, backgroundColor: C.white, borderWidth: 1, borderColor: C.edge, alignItems: 'center', justifyContent: 'center' }, container: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
     nav: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, brand: { flexDirection: 'row', alignItems: 'center', gap: 9 }, brandMark: { width: 36, height: 36, borderRadius: 12, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }, brandMarkText: { color: C.heroAccent, fontSize: 24, fontWeight: '900' }, brandText: { fontSize: 22, fontWeight: '900', color: C.ink, letterSpacing: -1 }, navRight: { flexDirection: 'row', gap: 4, alignItems: 'center' }, navRightCompact: { gap: 0 }, navButton: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 8 }, navButtonCompact: { minWidth: 40, paddingHorizontal: 4 }, navText: { color: C.purple, fontWeight: '700' }, activeBadge: { height: 32, minWidth: 48, borderRadius: 16, backgroundColor: C.pale, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 9 }, activeBadgeCompact: { height: 30, minWidth: 42, paddingHorizontal: 7 }, onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.success }, activeText: { color: C.ink, fontSize: 13, fontWeight: '900' },
-    homeContent: { gap: 16 }, memoPage: { gap: 16 }, hero: { backgroundColor: C.primary, borderRadius: 8, padding: 26, gap: 14, shadowColor: '#292543', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 16, elevation: 4 }, heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, heroTag: { color: C.heroTag, fontSize: 11, letterSpacing: 1.8, fontWeight: '900' }, heroSpark: { color: C.heroAccent, fontSize: 30 }, heroTitle: { color: 'white', fontSize: 36, lineHeight: 43, fontWeight: '900', letterSpacing: 0 }, heroText: { color: C.heroText, fontSize: 16, lineHeight: 24 }, heroPill: { alignSelf: 'flex-start', backgroundColor: C.yellow, borderRadius: 30, flexDirection: 'row', gap: 7, alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 }, heroPillText: { color: C.ink, fontSize: 10, fontWeight: '900', letterSpacing: .5 },
+    homeContent: { gap: 16 }, memoPage: { gap: 16 }, attributionLink: { color: C.purple, textDecorationLine: 'underline' }, hero: { backgroundColor: C.primary, borderRadius: 8, padding: 26, gap: 14, shadowColor: '#292543', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 16, elevation: 4 }, heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, heroTag: { color: C.heroTag, fontSize: 11, letterSpacing: 1.8, fontWeight: '900' }, heroSpark: { color: C.heroAccent, fontSize: 30 }, heroTitle: { color: 'white', fontSize: 36, lineHeight: 43, fontWeight: '900', letterSpacing: 0 }, heroText: { color: C.heroText, fontSize: 16, lineHeight: 24 }, heroPill: { alignSelf: 'flex-start', backgroundColor: C.yellow, borderRadius: 30, flexDirection: 'row', gap: 7, alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 }, heroPillText: { color: C.ink, fontSize: 10, fontWeight: '900', letterSpacing: .5 },
     card: { backgroundColor: C.white, borderRadius: 8, padding: 22, gap: 14, borderWidth: 1, borderColor: C.edge, shadowColor: '#292543', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.07, shadowRadius: 14, elevation: 2 }, heading: { gap: 7 }, eyebrow: { color: C.purple, fontSize: 11, fontWeight: '900', letterSpacing: 1.5 }, title: { color: C.ink, fontWeight: '900', fontSize: 27, lineHeight: 33, letterSpacing: 0 }, subtitle: { color: C.muted, fontSize: 15, lineHeight: 22 }, body: { color: C.muted, fontSize: 15, lineHeight: 22 }, sectionTitle: { color: C.ink, fontSize: 18, fontWeight: '800' },
     button: { minHeight: 50, borderRadius: 14, backgroundColor: C.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 8 }, buttonSecondary: { backgroundColor: C.pale }, buttonLight: { backgroundColor: 'transparent' }, buttonText: { color: 'white', fontWeight: '800', textAlign: 'center', fontSize: 15 }, buttonAlt: { color: C.purple }, disabled: { opacity: .43 }, pressed: { opacity: .75 },
     inputWrap: { gap: 7 }, label: { fontSize: 13, fontWeight: '800', color: C.ink }, input: { backgroundColor: C.field, borderColor: C.border, borderWidth: 1, borderRadius: 13, color: C.ink, fontSize: 16, minHeight: 50, paddingHorizontal: 14, paddingVertical: 10 }, inputLocked: { backgroundColor: C.pale, borderColor: C.purple }, divider: { flexDirection: 'row', alignItems: 'center', gap: 10 }, line: { height: 1, backgroundColor: C.border, flex: 1 }, dividerText: { color: C.muted, fontSize: 10, letterSpacing: 1, fontWeight: '800' },
