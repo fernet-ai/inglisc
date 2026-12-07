@@ -1,0 +1,101 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import MiniGameSwipe from './MiniGameSwipe';
+import { generateMiniGameCards } from '../services/miniGameService';
+
+const RETRY_DELAY = 2200;
+
+export default function MiniGameContainer({
+  onGameComplete,
+  timePerAttempt = 60,
+  targetScore = 20,
+}) {
+  const [cards, setCards] = useState([]);
+  const [attemptNumber, setAttemptNumber] = useState(1);
+  const [won, setWon] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [retrying, setRetrying] = useState(false);
+  const retryTimer = useRef(null);
+  const attemptFinished = useRef(false);
+  const onGameCompleteRef = useRef(onGameComplete);
+  onGameCompleteRef.current = onGameComplete;
+
+  const generateCards = useCallback(() => {
+    const newCards = generateMiniGameCards(15);
+    if (!newCards.length) {
+      throw new Error('Nessuna coppia di parole disponibile per il mini-gioco.');
+    }
+    return newCards;
+  }, []);
+
+  useEffect(() => {
+    try {
+      setCards(generateCards());
+    } catch (error) {
+      console.error('Error generating mini-game cards:', error);
+    } finally {
+      setLoading(false);
+    }
+    return () => clearTimeout(retryTimer.current);
+  }, [generateCards]);
+
+  const startNextAttempt = useCallback(() => {
+    clearTimeout(retryTimer.current);
+    try {
+      const nextCards = generateCards();
+      attemptFinished.current = false;
+      setCards(nextCards);
+      setAttemptNumber(number => number + 1);
+      setRetrying(false);
+    } catch (error) {
+      setRetrying(false);
+      console.error('Error generating mini-game retry cards:', error);
+    }
+  }, [generateCards]);
+
+  const handleGameEnd = useCallback((didWin, finalScore, attempt) => {
+    if (attemptFinished.current) return;
+    attemptFinished.current = true;
+    if (didWin) {
+      setWon(true);
+      onGameCompleteRef.current?.(true, finalScore, attempt);
+      return;
+    }
+
+    setRetrying(true);
+    retryTimer.current = setTimeout(startNextAttempt, RETRY_DELAY);
+  }, [startNextAttempt]);
+
+  if (loading) {
+    return <View style={styles.loading}><ActivityIndicator color="#5844C5" /><Text style={styles.loadingText}>Prepariamo le carte…</Text></View>;
+  }
+
+  if (!cards.length) {
+    return <View style={styles.error}><Text style={styles.errorTitle}>Carte non disponibili</Text><Text style={styles.errorBody}>Non è stato possibile caricare le parole per questa manche.</Text></View>;
+  }
+
+  return (
+    <View style={styles.container}>
+      <MiniGameSwipe
+        key={attemptNumber}
+        cards={cards}
+        attemptNumber={attemptNumber}
+        onGameEnd={handleGameEnd}
+        onRetry={startNextAttempt}
+        timeLimit={timePerAttempt}
+        targetScore={targetScore}
+      />
+      {retrying && !won && <Text accessibilityLiveRegion="polite" style={styles.retryNotice}>Nuovo tentativo in arrivo…</Text>}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { width: '100%', alignItems: 'center' },
+  loading: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  loadingText: { color: '#626681', fontSize: 14, fontWeight: '600' },
+  error: { width: '100%', backgroundColor: '#FFF9F2', borderColor: '#E9E2D6', borderWidth: 1, borderRadius: 18, padding: 20, alignItems: 'center' },
+  errorTitle: { color: '#202340', fontSize: 16, fontWeight: '800' },
+  errorBody: { color: '#626681', fontSize: 13, textAlign: 'center', marginTop: 6 },
+  retryNotice: { color: '#5844C5', fontSize: 11, fontWeight: '700', marginTop: 2 },
+});

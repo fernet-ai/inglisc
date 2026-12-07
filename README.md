@@ -34,9 +34,16 @@ Serve ispirazione? Il pulsante **Genera suggerimento** prepara parola e opzioni:
 
 Il gioco segnala se parola e traduzione sono presenti nel dizionario. Una coppia non verificata può comunque essere usata, ma influisce sul punteggio del paroliere se nessuno indovina.
 
-### 2. Gli altri giocatori scelgono
+### 2. Gli altri giocatori scelgono (con Mini-Game!)
 
-I due avversari scelgono ciascuno una risposta **in segreto**. Possono anche scegliere la stessa opzione. Quando entrambi hanno risposto, le loro scelte diventano visibili.
+Mentre il paroliere prepara la sfida, gli altri due giocatori non restano con le mani in mano! Si apre un **mini-gioco Tinder-like** dove devono testare le loro conoscenze:
+
+- **Meccanica:** Vedono una carta italiana e una traduzione inglese. Con uno swipe rispondono se è corretta o sbagliata.
+- **Punteggi:** +2 punti per ogni risposta giusta, -1 per ogni sbagliata.
+- **Obiettivo:** Raggiungere 20 punti in 60 secondi. Se il paroliere è lento, hanno altri tentativi!
+- **Ricompensa:** Chi vince il mini-gioco ottiene un **powerup**: nella fase di scarto, può rivelare una risposta sbagliata in aggiunta a quella scartata dal paroliere (utilissimo per la strategia!).
+
+Poi, una volta completata la preparazione, i due avversari scelgono ciascuno una risposta **in segreto**. Possono anche scegliere la stessa opzione. Quando entrambi hanno risposto, le loro scelte diventano visibili.
 
 ### 3. Il paroliere scarta
 
