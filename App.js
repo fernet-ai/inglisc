@@ -319,7 +319,7 @@ function Setup({ game, snap }) {
     {suggested && (
       <>
         <Text style={s.helper}>Parola e opzioni generate sono bloccate. Passa alla compilazione manuale per rivederle e modificarle.</Text>
-        {!!suggested.sense && <Text style={s.helper}>Significato: {suggested.sense}</Text>}
+        {!!suggested.sense && <Text style={s.helper}>Accezione: {suggested.sense}</Text>}
         {suggested.wordRarityKnown === false && <Text style={s.helper}>Frequenza della parola non disponibile.</Text>}
         {suggested.synonyms.length > 0 && <Text style={s.helper}>Possibili sinonimi: {suggested.synonyms.join(', ')}. Verifica che il significato sia adatto.</Text>}
       </>
