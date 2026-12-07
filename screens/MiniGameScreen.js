@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import MiniGameContainer from '../components/MiniGameContainer';
 
-export default function MiniGameScreen({ snapshot, onGameComplete, onContinue, onSkip, memoWords, onSaveWord, singleAttemptOnly = false }) {
+export default function MiniGameScreen({ snapshot, onGameComplete, onContinue, onSkip, memoWords, onSaveWord, singleAttemptOnly = false, preparerFinished = false }) {
   const [won, setWon] = useState(false);
   const [singleAttemptFinished, setSingleAttemptFinished] = useState(false);
   const isWordmaster = snapshot?.round?.wordmasterId === snapshot?.me;
@@ -15,10 +15,10 @@ export default function MiniGameScreen({ snapshot, onGameComplete, onContinue, o
       <LinearGradient colors={['#FFFFFF', '#F8F6F0']} style={styles.intro}>
         <View style={styles.introTop}>
           <View style={styles.sparkle}><Text style={styles.sparkleText}>✦</Text></View>
-          <Text style={styles.kicker}>MENTRE ASPETTI</Text>
+          <Text style={styles.kicker}>{preparerFinished ? 'LA MANCHE È PRONTA' : 'MENTRE ASPETTI'}</Text>
         </View>
         <Text style={styles.title}>Allena l’intuito.</Text>
-        <Text style={styles.subtitle}>{singleAttemptOnly ? 'Hai un solo tentativo da 60 secondi. Al termine passerai alla parola da indovinare.' : 'La parola è corretta? Scegli al volo e conquista un aiuto per la manche.'}</Text>
+        <Text style={styles.subtitle}>{preparerFinished ? 'Il paroliere ha finito, ma puoi completare il tentativo in corso. Al termine potrai proseguire.' : singleAttemptOnly ? 'Hai un solo tentativo da 60 secondi. Al termine passerai alla parola da indovinare.' : 'La parola è corretta? Scegli al volo e conquista un aiuto per la manche.'}</Text>
         <View style={styles.rules}>
           <View style={styles.rule}><Text style={styles.rulePoint}>+1</Text><Text style={styles.ruleText}>se indovini</Text></View>
           <View style={styles.ruleDivider} />

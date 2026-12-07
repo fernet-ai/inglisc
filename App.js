@@ -169,7 +169,7 @@ function Rules() { return <View style={s.rulesPage}><Heading eyebrow="LE REGOLE"
       <View style={s.rulesScoreRow}><View style={s.rulesScoreDescription}><MaterialCommunityIcons name="alert-circle-outline" size={19} color={C.errorInk} /><Text style={s.rulesScoreLabel}>Nessuno indovina, coppia non verificata</Text></View><Text style={[s.rulesScorePoints, s.rulesScoreNeutral]}>+2</Text></View>
       <View style={s.rulesScoreRow}><View style={s.rulesScoreDescription}><MaterialCommunityIcons name="swap-horizontal-circle-outline" size={19} color={C.purple} /><Text style={s.rulesScoreLabel}>Solo uno indovina cambiando idea</Text></View><Text style={[s.rulesScorePoints, s.rulesScoreNeutral]}>+1</Text></View>
       <View style={s.rulesScoreRow}><View style={s.rulesScoreDescription}><MaterialCommunityIcons name="close-circle-outline" size={19} color={C.errorInk} /><Text style={s.rulesScoreLabel}>Negli altri casi</Text></View><Text style={[s.rulesScorePoints, s.rulesScoreZero]}>+0</Text></View>
-    </View><Text style={s.body}>Alla fine delle manche scelte dal creatore vince chi ha più punti: in caso di pareggio, la classifica è condivisa.</Text></Card>
+    </View><Text style={s.body}>Alla fine delle manche scelte dal creatore vince chi ha più punti. Se c’è un pareggio in testa, i giocatori a pari merito affrontano uno spareggio di 60 secondi: ogni risposta giusta vale +1 e ogni errore −2. I punteggi si aggiornano in tempo reale; i bot giocano con velocità e precisione diverse in base alla difficoltà.</Text></Card>
     <Card><Text style={s.sectionTitle}>Per chi aspetta il paroliere</Text><Text style={s.body}>Quando non sei il paroliere, puoi allenarti con carte di traduzione mentre aspetti: ogni risposta giusta vale +1, ogni errore −2. Raggiungi 20 punti in 60 secondi per ottenere un aiuto nella scelta finale. Le parole incontrate si possono salvare nel Memo.</Text></Card>
   </View>
 </View>; }
@@ -443,19 +443,72 @@ function Waiting({ game, snap }) {
     {snap.lastEvent?.type === 'game_aborted' && <Notice color={C.yellow}>{snap.lastEvent.nickname} è uscito: partita interrotta e punteggi azzerati.</Notice>}
   </>;
 }
+function TieBreak({ game, snap }) {
+  const tie = snap.tieBreak;
+  const [seconds, setSeconds] = useState(tie?.remainingSeconds || 0);
+  useEffect(() => {
+    if (!tie) return undefined;
+    const update = () => setSeconds(Math.max(0, Math.ceil((tie.endsAt - Date.now()) / 1000)));
+    update();
+    const timer = setInterval(update, 250);
+    return () => clearInterval(timer);
+  }, [tie?.endsAt, tie?.number]);
+  if (!tie) return <Notice>Prepariamo lo spareggio…</Notice>;
+  const participant = tie.participantIds.includes(snap.me);
+  const sortedScores = [...tie.scores].sort((a, b) => b.score - a.score);
+  const answer = correct => game.action('tie-break-answer', { cardId: tie.card.id, correct });
+  return <><Card>
+    <Heading eyebrow={`SPAREGGIO · SFIDA ${tie.number}`} title="Si decide tutto qui" subtitle={participant ? 'Valuta ogni traduzione: +1 se corretta, −2 se sbagliata. Vince chi ha più punti allo scadere.' : `I giocatori in parità si sfidano. Segui i punteggi di ${tie.scores.map(entry => entry.nickname).join(' e ')}.`} />
+    <View accessibilityLiveRegion="polite" style={s.tieBreakTimer}><View style={s.rowBetween}><Text style={s.tieBreakTimerLabel}>TEMPO</Text><Text style={s.tieBreakTimerValue}>{seconds}s</Text></View><View style={s.tieBreakTrack}><View style={[s.tieBreakTrackFill, { width: `${Math.min(100, (seconds / 60) * 100)}%` }]} /></View></View>
+    <Text style={s.eyebrow}>PUNTEGGI LIVE</Text><View style={s.tieBreakScores}>{sortedScores.map((entry, index) => <View key={entry.playerId} style={[s.tieBreakScore, entry.playerId === snap.me && s.tieBreakScoreMine]}><View style={s.tieBreakScoreName}><Text style={s.tieBreakScoreRank}>{index + 1}</Text><Text numberOfLines={1} style={s.playerName}>{entry.nickname}{entry.playerId === snap.me ? ' (tu)' : ''}</Text></View><Text style={s.tieBreakScorePoints}>{entry.score}</Text></View>)}</View>
+  </Card>
+  {participant && tie.card ? <Card style={s.tieBreakQuestionCard}>
+    <LinearGradient colors={C === DARK ? ['#5142A2', '#37305F'] : ['#5142A2', '#403A79']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.tieBreakQuestionHeader}>
+      <View style={s.tieBreakQuestionIcon}><MaterialCommunityIcons name="cards-playing-outline" size={24} color={C.heroAccent} /></View>
+      <View style={{ flex: 1 }}><Text style={s.tieBreakQuestionEyebrow}>SFIDA DI PAROLE</Text><Text style={s.tieBreakQuestionTitle}>Sì o no?</Text></View>
+      <View style={s.tieBreakPointBadge}><Text style={s.tieBreakPointBadgeText}>+1 / −2</Text><Text style={s.tieBreakPointBadgeLabel}>PUNTI</Text></View>
+    </LinearGradient>
+    <View style={s.tieBreakQuestionBody}>
+      <View style={s.tieBreakTermCard}><Text style={s.tieBreakTermLabel}>PAROLA ITALIANA</Text><Text style={s.tieBreakPrompt}>{tie.card.prompt}</Text></View>
+      <View style={s.tieBreakArrow}><View style={s.tieBreakArrowLine} /><View style={s.tieBreakArrowIcon}><MaterialCommunityIcons name="arrow-down" size={19} color={C.purple} /></View><View style={s.tieBreakArrowLine} /></View>
+      <View style={[s.tieBreakTermCard, s.tieBreakTranslationCard]}><Text style={s.tieBreakTermLabel}>TRADUZIONE PROPOSTA</Text><Text style={s.tieBreakOption}>{formatOption(tie.card.option)}</Text></View>
+      <Text style={s.tieBreakQuestionPrompt}>È la traduzione giusta?</Text>
+      <View style={s.tieBreakAnswers}>
+        <Pressable accessibilityRole="button" accessibilityLabel="No, la traduzione è sbagliata. Meno due punti." disabled={game.busy || seconds <= 0} onPress={() => answer(false)} style={({ pressed }) => [s.tieBreakAnswer, s.tieBreakNo, (pressed || game.busy || seconds <= 0) && s.pressed]}><View style={s.tieBreakAnswerIconNo}><MaterialCommunityIcons name="close" size={19} color={C.errorInk} /></View><View><Text style={[s.tieBreakAnswerText, { color: C.errorInk }]}>NO</Text><Text style={s.tieBreakAnswerPoints}>−2 punti</Text></View></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Sì, la traduzione è corretta. Più uno punto." disabled={game.busy || seconds <= 0} onPress={() => answer(true)} style={({ pressed }) => [s.tieBreakAnswer, s.tieBreakYes, (pressed || game.busy || seconds <= 0) && s.pressed]}><View style={s.tieBreakAnswerIconYes}><MaterialCommunityIcons name="check" size={19} color={C.success} /></View><View><Text style={[s.tieBreakAnswerText, { color: C.success }]}>SÌ</Text><Text style={s.tieBreakAnswerPoints}>+1 punto</Text></View></Pressable>
+      </View>
+    </View>
+  </Card> : participant ? <Notice>Carte completate: attendi la fine del tempo.</Notice> : <Notice>Lo spareggio è in corso: i tuoi punti non cambiano.</Notice>}
+  </>;
+}
 function GameResult({ game, snap }) { return <><Card><Heading eyebrow="PARTITA COMPLETATA" title="La classifica! 🏆" subtitle={`${snap.roundCount || snap.totalRounds || 3} manche, tante parole. Ecco il podio.`} />{(snap.ranking || []).map(p => <View key={p.playerId} style={s.rankRow}><Text style={s.rank}>#{p.rank}</Text><Text style={[s.playerName, { flex: 1 }]}>{nameOf(snap, p.playerId)}{p.playerId === snap.me ? ' (tu)' : ''}</Text><Text style={s.score}>{p.score} pt</Text></View>)}{snap.ranking && new Set(snap.ranking.map(p => p.rank)).size < snap.ranking.length && <Text style={s.helper}>A pari punti corrisponde la stessa posizione.</Text>}</Card>
+  {snap.tieBreakResult && <Notice color={C.green}>{nameOf(snap, snap.tieBreakWinnerId)} vince lo spareggio con {snap.tieBreakResult.scores.find(entry => entry.playerId === snap.tieBreakWinnerId)?.score ?? 0} punti e si aggiudica il primo posto!</Notice>}
   <Card><Text style={s.sectionTitle}>Parole della partita</Text>{snap.results.map(r => <View key={r.number} style={s.resultRow}><View style={{ flex: 1 }}><Text style={s.playerName}>{r.prompt} → {formatOption(optionOf(r, r.correctOptionId))}</Text><Text style={s.helper}>Manche {r.number}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`Salva ${r.prompt} nel memo`} onPress={() => game.saveWord(r)} style={s.iconButton}><MaterialCommunityIcons name={game.memo.some(w => w.prompt === r.prompt && w.text === optionOf(r, r.correctOptionId)) ? 'bookmark-check' : 'bookmark-plus-outline'} size={24} color={C.purple} /></Pressable></View>)}</Card>
   <Card>{snap.hostId === snap.me ? <Button title="Giochiamo ancora" icon="refresh" disabled={game.busy} onPress={() => game.action('rematch')} /> : <Notice>Il creatore può iniziare una rivincita nella stessa lobby.</Notice>}</Card></>; }
 
 function Game({ game }) {
-  const [completedBotMiniGameRoundId, setCompletedBotMiniGameRoundId] = useState(null);
+  const [startedMiniGameRoundId, setStartedMiniGameRoundId] = useState(null);
+  const [continuedMiniGameRoundId, setContinuedMiniGameRoundId] = useState(null);
   const [skippedMiniGameRoundId, setSkippedMiniGameRoundId] = useState(null);
   const snap = game.snapshot;
+  const roundId = snap?.round?.id;
+  const roundWordmasterId = snap?.round?.wordmasterId;
+  const phase = snap?.phase;
+  const playerId = snap?.me;
+  useEffect(() => {
+    if (phase === 'setup' && roundId && roundWordmasterId !== playerId) {
+      setStartedMiniGameRoundId(current => current === roundId ? current : roundId);
+    }
+  }, [phase, playerId, roundId, roundWordmasterId]);
   if (!snap) return <Card><ActivityIndicator color={C.purple} /><Text style={[s.body, { textAlign: 'center', marginTop: 12 }]}>Riconnessione alla lobby…</Text><Button kind="secondary" title="Riprova" onPress={game.refresh} /><Button kind="light" title="Rimuovi sessione locale" onPress={() => game.forget('Sessione rimossa da questo dispositivo. Il posto nella lobby potrebbe rimanere occupato fino alla scadenza.')} /></Card>;
   if (snap.phase === 'waiting') return <Waiting game={game} snap={snap} />;
-  if (snap.phase === 'game-result') return <GameResult game={game} snap={snap} />;
+  if (snap.phase === 'tie-break') return <TieBreak game={game} snap={snap} />;
   if (!snap.round) return <Notice>Aggiornamento della manche in corso…</Notice>;
   const wordmasterIsBot = snap.players.find(player => player.id === snap.round.wordmasterId)?.isBot;
+  const hasActiveMiniGame = snap.round.wordmasterId !== snap.me
+    && startedMiniGameRoundId === snap.round.id
+    && continuedMiniGameRoundId !== snap.round.id
+    && skippedMiniGameRoundId !== snap.round.id;
   const miniGameProps = {
     memoWords: game.memo,
     onSaveWord: game.saveWord,
@@ -469,19 +522,29 @@ function Game({ game }) {
       snapshot={snap}
       {...miniGameProps}
       singleAttemptOnly={wordmasterIsBot}
+      onContinue={wordmasterIsBot ? () => setContinuedMiniGameRoundId(snap.round.id) : undefined}
       onSkip={() => setSkippedMiniGameRoundId(snap.round.id)}
-      onContinue={wordmasterIsBot ? () => setCompletedBotMiniGameRoundId(snap.round.id) : undefined}
     />;
   }
+  if (hasActiveMiniGame) return <MiniGameScreen
+    key={snap.round.id}
+    snapshot={snap}
+    {...miniGameProps}
+    singleAttemptOnly
+    preparerFinished
+    onContinue={() => setContinuedMiniGameRoundId(snap.round.id)}
+    onSkip={() => setSkippedMiniGameRoundId(snap.round.id)}
+  />;
+  if (snap.phase === 'game-result') return <GameResult game={game} snap={snap} />;
   if (snap.phase === 'round-result') return <RoundResult game={game} snap={snap} />;
   if (['initial-choices', 'discard', 'final-choices'].includes(snap.phase)) {
-    if (wordmasterIsBot && snap.round.wordmasterId !== snap.me && completedBotMiniGameRoundId !== snap.round.id && skippedMiniGameRoundId !== snap.round.id) {
+    if (wordmasterIsBot && snap.round.wordmasterId !== snap.me && continuedMiniGameRoundId !== snap.round.id && skippedMiniGameRoundId !== snap.round.id) {
       return <MiniGameScreen
         key={snap.round.id}
         snapshot={snap}
         {...miniGameProps}
         singleAttemptOnly
-        onContinue={() => setCompletedBotMiniGameRoundId(snap.round.id)}
+        onContinue={() => setContinuedMiniGameRoundId(snap.round.id)}
         onSkip={() => setSkippedMiniGameRoundId(snap.round.id)}
       />;
     }
@@ -624,6 +687,8 @@ function buildStyles() {
     setupRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' }, fakeOptionButton: { width: 42, height: 50, borderRadius: 14, borderWidth: 1, borderColor: C.edge, backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center' }, fakeOptionButtonDisabled: { opacity: .38 }, fakeOptionEmoji: { fontSize: 21 }, radio: { width: 50, height: 50, borderRadius: 14, backgroundColor: C.subtle, alignItems: 'center', justifyContent: 'center' }, radioOn: { backgroundColor: C.primary }, prompt: { backgroundColor: C.yellow, borderRadius: 18, padding: 18, gap: 5 }, promptText: { fontSize: 25, fontWeight: '900', color: C.ink }, option: { minHeight: 62, padding: 12, borderWidth: 1, borderColor: C.border, borderRadius: 15, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white }, optionSelected: { backgroundColor: C.pale, borderColor: C.purple, borderWidth: 2 }, optionCorrectKnown: { backgroundColor: C.dictionaryFound, borderColor: C.dictionaryFoundBorder, borderWidth: 2 }, optionDiscarded: { backgroundColor: C.discarded, opacity: .65 }, optionHinted: { backgroundColor: '#FFF0D8', borderColor: '#D99538', borderWidth: 2 }, optionHintedLetter: { backgroundColor: '#F3D19A' }, optionHintedText: { color: '#76501C' }, optionHintedLabel: { color: '#8C5A16', fontSize: 10, fontWeight: '900', letterSpacing: .5, marginTop: 4 }, miniGameGift: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: '#E8D8B7', backgroundColor: '#FFF8E9' }, miniGameGiftIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: '#F5E9CE', alignItems: 'center', justifyContent: 'center' }, miniGameGiftTitle: { color: C.ink, fontSize: 14, fontWeight: '900' }, miniGameGiftText: { color: C.muted, fontSize: 12, marginTop: 2 }, optionLetter: { width: 34, height: 34, borderRadius: 11, backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center' }, optionLetterText: { color: C.purple, fontWeight: '900' }, optionText: { color: C.ink, fontSize: 16, fontWeight: '800' }, optionMeta: { color: C.muted, fontSize: 12, marginTop: 3 }, strike: { textDecorationLine: 'line-through' },
     resultPrompt: { color: C.ink, fontSize: 16, fontWeight: '800' }, wrongAnswerMark: { fontSize: 22 }, resultNameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 }, youBadge: { borderRadius: 8, backgroundColor: C.pale, paddingHorizontal: 7, paddingVertical: 3 }, youBadgeText: { color: C.purple, fontSize: 10, fontWeight: '900' },
     resultRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderColor: C.divider, paddingVertical: 10 }, points: { color: C.purple, fontSize: 21, fontWeight: '900' }, scoreRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }, score: { color: C.purple, fontWeight: '900', fontSize: 16 }, rankRow: { flexDirection: 'row', alignItems: 'center', gap: 16, borderBottomWidth: 1, borderColor: C.divider, paddingVertical: 12 }, rank: { color: C.purple, fontWeight: '900', fontSize: 23, width: 42 }, word: { fontSize: 19, fontWeight: '900', color: C.ink }, iconButton: { width: 48, height: 48, justifyContent: 'center', alignItems: 'center' },
+    tieBreakTimer: { borderRadius: 16, backgroundColor: C.pale, padding: 14, gap: 9 }, tieBreakTimerLabel: { color: C.muted, fontSize: 10, fontWeight: '900', letterSpacing: 1 }, tieBreakTimerValue: { color: C.purple, fontSize: 24, fontWeight: '900' }, tieBreakTrack: { height: 7, borderRadius: 4, overflow: 'hidden', backgroundColor: C.white }, tieBreakTrackFill: { height: '100%', backgroundColor: C.primary }, tieBreakScores: { gap: 8 }, tieBreakScore: { minHeight: 52, borderRadius: 14, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: C.field, borderWidth: 1, borderColor: C.border }, tieBreakScoreMine: { borderColor: C.purple, backgroundColor: C.pale }, tieBreakScoreName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }, tieBreakScoreRank: { width: 26, height: 26, overflow: 'hidden', borderRadius: 9, backgroundColor: C.white, color: C.purple, textAlign: 'center', textAlignVertical: 'center', fontWeight: '900', paddingTop: 4 }, tieBreakScorePoints: { color: C.purple, fontSize: 20, fontWeight: '900' },
+    tieBreakQuestionCard: { padding: 0, gap: 0 }, tieBreakQuestionHeader: { minHeight: 88, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 15, borderTopLeftRadius: 8, borderTopRightRadius: 8 }, tieBreakQuestionIcon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.15)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }, tieBreakQuestionEyebrow: { color: C.heroAccent, fontSize: 10, fontWeight: '900', letterSpacing: 1.5 }, tieBreakQuestionTitle: { color: '#FFFFFF', fontSize: 22, lineHeight: 27, fontWeight: '900', marginTop: 2 }, tieBreakPointBadge: { alignItems: 'center', justifyContent: 'center', minWidth: 67, borderRadius: 13, backgroundColor: C.yellow, paddingHorizontal: 9, paddingVertical: 7 }, tieBreakPointBadgeText: { color: C.ink, fontSize: 13, fontWeight: '900' }, tieBreakPointBadgeLabel: { color: C.ink, fontSize: 8, fontWeight: '900', letterSpacing: 1, marginTop: 1 }, tieBreakQuestionBody: { padding: 18, gap: 11 }, tieBreakTermCard: { minHeight: 93, justifyContent: 'center', alignItems: 'center', gap: 6, paddingHorizontal: 15, paddingVertical: 13, borderRadius: 16, backgroundColor: C.pale, borderWidth: 1, borderColor: C.edge }, tieBreakTranslationCard: { backgroundColor: C.yellow, borderColor: C.yellow }, tieBreakTermLabel: { color: C.purple, fontSize: 9, fontWeight: '900', letterSpacing: 1.3, textAlign: 'center' }, tieBreakPrompt: { color: C.ink, fontSize: 26, lineHeight: 32, fontWeight: '900', textAlign: 'center' }, tieBreakOption: { color: C.ink, fontSize: 24, lineHeight: 30, fontWeight: '900', textAlign: 'center' }, tieBreakArrow: { height: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 }, tieBreakArrowLine: { width: 28, height: 1, backgroundColor: C.border }, tieBreakArrowIcon: { width: 23, height: 23, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: C.white, borderWidth: 1, borderColor: C.border }, tieBreakQuestionPrompt: { color: C.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.3, textAlign: 'center', marginTop: 2 }, tieBreakAnswers: { flexDirection: 'row', gap: 10 }, tieBreakAnswer: { minHeight: 66, flex: 1, borderRadius: 15, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 9, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 8 }, tieBreakNo: { backgroundColor: C.coral, borderColor: C.errorInk }, tieBreakYes: { backgroundColor: C.green, borderColor: C.success }, tieBreakAnswerIconNo: { width: 31, height: 31, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: C.white }, tieBreakAnswerIconYes: { width: 31, height: 31, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: C.white }, tieBreakAnswerText: { fontSize: 11, fontWeight: '900', letterSpacing: 0.8 }, tieBreakAnswerPoints: { color: C.muted, fontSize: 10, fontWeight: '700', marginTop: 2 },
     roundPicker: { gap: 10 }, roundOptions: { flexDirection: 'row', gap: 8 }, roundOption: { flex: 1, minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: C.border, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' }, roundOptionSelected: { backgroundColor: C.primary, borderColor: C.primary }, roundOptionText: { color: C.ink, fontSize: 16, fontWeight: '900' }, difficultyText: { color: C.ink, fontSize: 14, fontWeight: '800' }, roundOptionTextSelected: { color: 'white' },
     suggestionPanel: { gap: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.edge, backgroundColor: C.field }, rarityPicker: { gap: 7 }, rarityHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, rarityValue: { minWidth: 76, alignItems: 'center', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: C.pale }, rarityValueText: { color: C.purple, fontSize: 12, fontWeight: '900' }, raritySlider: { height: 34, justifyContent: 'center', paddingHorizontal: 12 }, rarityRail: { height: 24, justifyContent: 'center', position: 'relative' }, rarityTrack: { position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 3, backgroundColor: C.border }, rarityFill: { position: 'absolute', left: 0, height: 6, borderRadius: 3, backgroundColor: C.primary }, rarityStop: { position: 'absolute', top: 7, width: 10, height: 10, marginLeft: -5, borderWidth: 2, borderRadius: 5, borderColor: C.muted, backgroundColor: C.white }, rarityStopActive: { borderColor: C.primary, backgroundColor: C.white }, rarityThumb: { position: 'absolute', top: 0, width: 24, height: 24, marginLeft: -12, borderWidth: 3, borderRadius: 12, borderColor: C.primary, backgroundColor: C.white, elevation: 2, shadowColor: '#000000', shadowOpacity: .16, shadowOffset: { width: 0, height: 2 }, shadowRadius: 3 }, rarityLabels: { flexDirection: 'row', justifyContent: 'space-between' }, rarityLabel: { flex: 1, color: C.muted, fontSize: 11, fontWeight: '700', textAlign: 'center' }, rarityLabelActive: { color: C.primary, fontWeight: '900' }, suggestionButton: { width: '100%' },
     botDifficultyOptions: { flexDirection: 'row', gap: 5, marginTop: 6 }, botDifficultyOption: { flex: 1, minHeight: 32, borderRadius: 9, borderWidth: 1, borderColor: C.border, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }, botDifficultyOptionSelected: { backgroundColor: C.primary, borderColor: C.primary }, botDifficultyText: { color: C.ink, fontSize: 10, fontWeight: '800' }, botDifficultyTextSelected: { color: C.white },

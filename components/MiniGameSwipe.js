@@ -180,7 +180,7 @@ export default function MiniGameSwipe({
             <View style={[styles.resultProgress, { width: `${progress * 100}%` }, won && styles.resultProgressWon]} />
           </View>
           <Text style={[styles.resultCopy, won && styles.resultLightText]}>
-            {won ? 'Hai conquistato un aiuto per la scelta finale.' : allowRetry ? 'Un altro minuto e puoi ancora conquistare il regalo.' : 'Hai un solo tentativo in questa manche.'}
+            {won ? 'Hai conquistato un aiuto per la scelta finale.' : allowRetry ? 'Un altro minuto e puoi ancora conquistare il regalo.' : 'La sfida è conclusa: puoi proseguire alla manche.'}
           </Text>
           {!won && allowRetry && <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retryButton}><Text style={styles.retryButtonText}>Riprova subito</Text></Pressable>}
         </LinearGradient>

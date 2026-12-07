@@ -151,6 +151,13 @@ export default function useGame() {
   }, [session, refresh]);
 
   useEffect(() => {
+    if (!session || session.url !== serverUrl) return;
+    return api.subscribe(session, value => {
+      if (current.current === session) apply(value);
+    });
+  }, [session, apply]);
+
+  useEffect(() => {
     let stopped = false;
     let timer;
     let active = AppState.currentState === 'active';

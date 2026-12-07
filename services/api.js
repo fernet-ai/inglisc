@@ -61,6 +61,7 @@ function createClient(baseUrl, options = {}) {
   }
   const messages = {
     INVALID_INPUT: 'Controlla i dati inseriti: non sono validi.', INVALID_OPTION: 'Questa opzione non è disponibile.',
+    INVALID_CARD: 'La carta è cambiata o è già stata risposta: aggiorno lo spareggio.',
     INVALID_DISCARD: 'Non puoi scartare la risposta corretta.', INVALID_PHASE: 'La fase è cambiata. Controlla lo stato aggiornato.',
     ALREADY_SUBMITTED: 'Hai già inviato questa scelta.', NICKNAME_TAKEN: 'Questo nickname è già in uso.',
     ROOM_FULL: 'La lobby è piena.', NEED_THREE_PLAYERS: 'Servono esattamente tre giocatori.',
@@ -108,6 +109,56 @@ function createClient(baseUrl, options = {}) {
     suggestion: (session, difficulty, signal) => request(`${path(session.code)}/suggestion?difficulty=${encodeURIComponent(difficulty)}`, { token: session.token, signal }),
     dictionary: (session, prompt, signal) => request(`${path(session.code)}/dictionary?prompt=${encodeURIComponent(prompt)}`, { token: session.token, signal }),
     action: (session, action, body = {}) => request(`${path(session.code)}/${action}`, { token: session.token, body }),
+    subscribe(session, onSnapshot) {
+      if (typeof globalThis.WebSocket !== 'function' || !session?.token || !session?.code) return () => {};
+      let endpoint;
+      try {
+        const address = new URL(baseUrl);
+        address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:';
+        address.pathname = '/live';
+        address.searchParams.set('code', normalizeCode(session.code));
+        endpoint = address.toString();
+      } catch {
+        return () => {};
+      }
+      let stopped = false;
+      let socket = null;
+      let retryTimer = null;
+      let retryDelay = 1000;
+      const reconnect = () => {
+        if (stopped) return;
+        retryTimer = setTimeout(connect, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 30000);
+      };
+      const connect = () => {
+        if (stopped) return;
+        try {
+          const currentSocket = new globalThis.WebSocket(endpoint, ['inglisc-live', `token.${session.token}`]);
+          socket = currentSocket;
+          currentSocket.onopen = () => { retryDelay = 1000; };
+          currentSocket.onmessage = event => {
+            try {
+              const message = JSON.parse(event.data);
+              if (message?.type === 'snapshot' && message.snapshot) onSnapshot(message.snapshot);
+            } catch {}
+          };
+          currentSocket.onclose = () => {
+            if (socket === currentSocket) socket = null;
+            reconnect();
+          };
+          currentSocket.onerror = () => currentSocket.close();
+        } catch {
+          reconnect();
+        }
+      };
+      connect();
+      return () => {
+        stopped = true;
+        clearTimeout(retryTimer);
+        socket?.close();
+        socket = null;
+      };
+    },
     activeUsers: () => request('/active'),
     openLobbies: () => request('/lobbies'),
     coffeeCount: () => request('/coffee'),

@@ -55,19 +55,21 @@ test('frontend API client plays three rounds, rematches and leaves', async () =>
       assert.equal(JSON.stringify(state.round).includes('correctOptionId'), false);
       const catId = state.round.options.find(o => o.text === 'cat').id;
       const dogId = state.round.options.find(o => o.text === 'dog').id;
-      await api.action(guessers[0], 'initial-choice', { optionId: dogId });
+      const chosenOption = player => player.id === players[0].id ? catId : dogId;
+      await api.action(guessers[0], 'initial-choice', { optionId: chosenOption(guessers[0]) });
       assert.deepEqual((await api.snapshot(guessers[1])).snapshot.round.initialChoices, []);
-      await api.action(guessers[1], 'initial-choice', { optionId: catId });
+      await api.action(guessers[1], 'initial-choice', { optionId: chosenOption(guessers[1]) });
       assert.equal((await api.snapshot(master)).snapshot.round.initialChoices.length, 2);
       await assert.rejects(api.action(master, 'discard', { optionId: catId }), { code: 'INVALID_DISCARD' });
-      await api.action(master, 'discard', { optionId: dogId });
-      await assert.rejects(api.action(guessers[0], 'confirm', { optionId: dogId }), { code: 'INVALID_OPTION' });
-      await api.action(guessers[0], 'confirm', { optionId: catId });
-      await api.action(guessers[1], 'confirm', { optionId: catId });
+      const horseId = state.round.options.find(o => o.text === 'horse').id;
+      await api.action(master, 'discard', { optionId: horseId });
+      await assert.rejects(api.action(guessers[0], 'confirm', { optionId: horseId }), { code: 'INVALID_OPTION' });
+      await api.action(guessers[0], 'confirm', { optionId: chosenOption(guessers[0]) });
+      await api.action(guessers[1], 'confirm', { optionId: chosenOption(guessers[1]) });
       state = (await api.snapshot(players[0])).snapshot;
       assert.equal(state.phase, 'round-result');
       assert.equal(state.round.result.correctOptionId, catId);
-      assert.deepEqual(state.round.result.guesses.map(g => g.points).sort(), [1, 3]);
+      assert.deepEqual(state.round.result.guesses.map(g => g.points).sort(), master.id === players[0].id ? [0, 0] : [0, 3]);
       await api.action(players[0], 'advance');
     }
     assert.equal((await api.snapshot(players[0])).snapshot.phase, 'game-result');
@@ -141,4 +143,31 @@ test('API requests wait for a shared health check and expose the waking state', 
   assert.equal(paths.filter(path => path === '/active').length, 1);
   assert.deepEqual(wakeStates, [false, true, false]);
   unsubscribe();
+});
+
+test('live game subscription authenticates without putting the token in the URL', () => {
+  const OriginalWebSocket = globalThis.WebSocket;
+  const sockets = [];
+  globalThis.WebSocket = class {
+    constructor(url, protocols) { this.url = url; this.protocols = protocols; sockets.push(this); }
+    close() { this.closed = true; }
+  };
+  try {
+    const snapshots = [];
+    const unsubscribe = createClient('https://backend.example').subscribe(
+      { code: 'abc234', token: 'private-token' },
+      snapshot => snapshots.push(snapshot),
+    );
+    assert.equal(new URL(sockets[0].url).protocol, 'wss:');
+    assert.equal(new URL(sockets[0].url).searchParams.get('code'), 'ABC234');
+    assert.equal(sockets[0].url.includes('private-token'), false);
+    assert.deepEqual(sockets[0].protocols, ['inglisc-live', 'token.private-token']);
+    sockets[0].onmessage({ data: JSON.stringify({ type: 'snapshot', snapshot: { rev: 3 } }) });
+    assert.deepEqual(snapshots, [{ rev: 3 }]);
+    unsubscribe();
+    assert.equal(sockets[0].closed, true);
+  } finally {
+    if (OriginalWebSocket) globalThis.WebSocket = OriginalWebSocket;
+    else delete globalThis.WebSocket;
+  }
 });

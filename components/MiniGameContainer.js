@@ -52,6 +52,12 @@ export default function MiniGameContainer({
     return () => clearTimeout(retryTimer.current);
   }, [generateCards]);
 
+  useEffect(() => {
+    if (allowRetry) return;
+    clearTimeout(retryTimer.current);
+    setRetrying(false);
+  }, [allowRetry]);
+
   const startNextAttempt = useCallback(() => {
     clearTimeout(retryTimer.current);
     try {

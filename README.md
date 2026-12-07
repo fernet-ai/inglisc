@@ -36,10 +36,10 @@ Il gioco segnala se parola e traduzione sono presenti nel dizionario. Una coppia
 
 ### 2. Una sfida durante l'attesa
 
-Mentre il paroliere prepara la manche, gli altri due giocatori possono allenarsi con una serie di carte: per ogni parola italiana, valutano se la traduzione inglese proposta è corretta. Il minigioco è per chi deve indovinare, non per il paroliere. Si risponde con i pulsanti **Sì** e **No**.
+Mentre il paroliere prepara la manche, gli altri due giocatori possono allenarsi con una serie di carte: per ogni parola italiana, valutano se la traduzione inglese proposta è corretta. La sfida è per chi deve indovinare, non per il paroliere. Si risponde con i pulsanti **Sì** e **No**.
 
 - Una risposta corretta vale **+1 punto**; una risposta sbagliata vale **−2 punti**.
-- L'obiettivo è raggiungere **20 punti entro 60 secondi**. Se il paroliere è un altro giocatore e sta ancora preparando la manche, si può iniziare un nuovo tentativo. Se il paroliere è un bot, hai un solo tentativo: al termine passi alla sua manche.
+- L'obiettivo è raggiungere **20 punti entro 60 secondi**. Se il paroliere finisce mentre hai un tentativo in corso, puoi completare quel minuto; dopo la preparazione non partono altri tentativi. Se il paroliere è un bot, hai un solo tentativo.
 - Chi raggiunge l'obiettivo ottiene un aiuto per la manche: nella scelta finale può escludere una risposta sicuramente sbagliata, oltre a quella eliminata dal paroliere.
 - Dopo la vittoria, le parole incontrate sono disponibili per il ripasso e si possono salvare nel **Memo parole**.
 
@@ -72,7 +72,7 @@ Ogni avversario conferma la scelta iniziale oppure la cambia una volta. Se la su
 | Uno solo indovina, cambiando la propria scelta | +1 |
 | Negli altri casi | 0 |
 
-Alla fine della partita vince chi ha più punti. In caso di pareggio, la posizione in classifica è condivisa. Vuoi la rivincita? Il creatore può avviarne un'altra nella stessa lobby.
+Alla fine della partita vince chi ha più punti. Se c'è un pareggio in testa, i giocatori a pari merito affrontano uno spareggio di 60 secondi: ogni risposta giusta vale **+1**, ogni errore **−2** e i punteggi si aggiornano in tempo reale. I bot partecipano con velocità e precisione diverse in base alla difficoltà; se lo spareggio finisce ancora pari, si ripete tra chi è rimasto a pari punti. Vuoi la rivincita? Il creatore può avviarne un'altra nella stessa lobby.
 
 ## Le tue parole, a portata di mano
 
