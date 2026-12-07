@@ -21,6 +21,14 @@ const COLORS = {
 const SWIPE_THRESHOLD = 85;
 const { width: screenWidth } = Dimensions.get('window');
 
+const findTouch = (touches, identifier) => {
+  if (!touches) return null;
+  for (let index = 0; index < touches.length; index += 1) {
+    if (touches[index].identifier === identifier) return touches[index];
+  }
+  return null;
+};
+
 export default function MiniGameSwipe({
   cards,
   onGameEnd,
@@ -49,6 +57,7 @@ export default function MiniGameSwipe({
   const scoreRef = useRef(0);
   const finishedRef = useRef(false);
   const answeringRef = useRef(false);
+  const touchGestureRef = useRef(null);
   const timerRef = useRef(null);
   const onGameEndRef = useRef(onGameEnd);
   const onCardAnsweredRef = useRef(onCardAnswered);
@@ -132,6 +141,53 @@ export default function MiniGameSwipe({
       Animated.spring(panY, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start();
     },
   })).current;
+  const handleTouchStart = event => {
+    const nativeEvent = event.nativeEvent;
+    if (nativeEvent.touches?.length !== 1 || finishedRef.current || answeringRef.current) {
+      touchGestureRef.current = null;
+      return;
+    }
+    const touch = nativeEvent.touches[0];
+    touchGestureRef.current = {
+      identifier: touch.identifier,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      horizontal: false,
+    };
+  };
+  const handleTouchMove = event => {
+    const gesture = touchGestureRef.current;
+    if (!gesture) return;
+    const touch = findTouch(event.nativeEvent.touches, gesture.identifier);
+    if (!touch) return;
+    const dx = touch.clientX - gesture.startX;
+    const dy = touch.clientY - gesture.startY;
+    if (!gesture.horizontal && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) {
+      gesture.horizontal = true;
+    }
+    if (gesture.horizontal) {
+      panX.setValue(dx);
+      panY.setValue(Math.max(-14, Math.min(14, dy)));
+    }
+  };
+  const resetTouchSwipe = () => {
+    touchGestureRef.current = null;
+    Animated.spring(panX, { toValue: 0, useNativeDriver: false }).start();
+    Animated.spring(panY, { toValue: 0, useNativeDriver: false }).start();
+  };
+  const handleTouchEnd = event => {
+    const gesture = touchGestureRef.current;
+    touchGestureRef.current = null;
+    if (!gesture?.horizontal) return;
+    const touch = findTouch(event.nativeEvent.changedTouches, gesture.identifier);
+    const dx = touch ? touch.clientX - gesture.startX : 0;
+    if (dx > SWIPE_THRESHOLD) answerRef.current(true);
+    else if (dx < -SWIPE_THRESHOLD) answerRef.current(false);
+    else {
+      Animated.spring(panX, { toValue: 0, useNativeDriver: false }).start();
+      Animated.spring(panY, { toValue: 0, useNativeDriver: false }).start();
+    }
+  };
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -239,7 +295,15 @@ export default function MiniGameSwipe({
 
       <View style={styles.cardStage}>
         <View pointerEvents="none" style={styles.cardShadow} />
-        <Animated.View {...(Platform.OS === 'web' ? {} : panResponder.panHandlers)} style={[styles.card, { transform: [{ translateX: panX }, { translateY: panY }, { rotate }] }]}>
+        <Animated.View
+          {...(Platform.OS === 'web' ? {
+            onTouchStart: handleTouchStart,
+            onTouchMove: handleTouchMove,
+            onTouchEnd: handleTouchEnd,
+            onTouchCancel: resetTouchSwipe,
+          } : panResponder.panHandlers)}
+          style={[styles.card, Platform.OS === 'web' && styles.webSwipeCard, { transform: [{ translateX: panX }, { translateY: panY }, { rotate }] }]}
+        >
           <LinearGradient colors={['#FFFFFF', '#FBFAFF']} style={styles.cardGradient}>
             <View style={styles.cardDecorTop} />
             <View style={styles.cardKicker}><View style={styles.cardKickerDot} /><Text style={styles.cardKickerText}>ITALIANO  →  INGLESE</Text></View>
@@ -292,6 +356,7 @@ const styles = StyleSheet.create({
   cardStage: { minHeight: 300, position: 'relative', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 7, paddingBottom: 8 },
   cardShadow: { position: 'absolute', top: 12, left: 17, right: 3, bottom: 0, borderRadius: 24, backgroundColor: '#D9D4EB', transform: [{ rotate: '2deg' }] },
   card: { width: '100%', maxWidth: 500, minHeight: 292, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: '#E8E4F0', shadowColor: '#39305F', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.12, shadowRadius: 18, elevation: 5 },
+  webSwipeCard: { touchAction: 'pan-y' },
   cardGradient: { minHeight: 292, paddingHorizontal: 22, paddingTop: 21, paddingBottom: 17, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   cardDecorTop: { position: 'absolute', width: 180, height: 180, borderRadius: 100, backgroundColor: '#F1EEFF', top: -118, right: -56 },
   cardKicker: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: COLORS.pale, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 20, marginBottom: 12 },
