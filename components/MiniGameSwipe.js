@@ -213,7 +213,7 @@ export default function MiniGameSwipe({
               })}
             </ScrollView>}
         </View>}
-        {onContinue && <Pressable accessibilityRole="button" onPress={onContinue} style={styles.retryButton}><Text style={styles.retryButtonText}>Vai alla manche</Text></Pressable>}
+        {onContinue && <Pressable accessibilityRole="button" onPress={onContinue} style={({ pressed }) => [styles.continueButton, pressed && styles.buttonPressed]}><MaterialCommunityIcons name="arrow-right" size={20} color={COLORS.white} /><Text style={styles.continueButtonText}>Continua alla manche</Text></Pressable>}
       </View>
     );
   }
@@ -341,6 +341,8 @@ const styles = StyleSheet.create({
   resultCopy: { color: COLORS.muted, textAlign: 'center', fontSize: 13, lineHeight: 19, marginTop: 15, maxWidth: 300 },
   retryButton: { backgroundColor: COLORS.purple, borderRadius: 14, paddingHorizontal: 22, paddingVertical: 13, marginTop: 19 },
   retryButtonText: { color: COLORS.white, fontSize: 13, fontWeight: '800' },
+  continueButton: { width: '100%', minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: COLORS.purple, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 10, marginTop: 16 },
+  continueButtonText: { color: COLORS.white, fontSize: 15, fontWeight: '800', textAlign: 'center' },
   wordsPanel: { width: '100%', maxWidth: 510, alignSelf: 'center', marginTop: 15, backgroundColor: COLORS.white, borderColor: COLORS.border, borderWidth: 1, borderRadius: 18, padding: 15 },
   wordsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   wordsEyebrow: { color: COLORS.purple, fontSize: 9, letterSpacing: 1.2, fontWeight: '900' },

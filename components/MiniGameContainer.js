@@ -75,7 +75,10 @@ export default function MiniGameContainer({
       return;
     }
 
-    if (!allowRetry) return;
+    if (!allowRetry) {
+      onGameCompleteRef.current?.(false, finalScore, attempt);
+      return;
+    }
     setRetrying(true);
     retryTimer.current = setTimeout(startNextAttempt, RETRY_DELAY);
   }, [allowRetry, startNextAttempt]);

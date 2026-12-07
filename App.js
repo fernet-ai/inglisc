@@ -449,6 +449,7 @@ function GameResult({ game, snap }) { return <><Card><Heading eyebrow="PARTITA C
 
 function Game({ game }) {
   const [completedBotMiniGameRoundId, setCompletedBotMiniGameRoundId] = useState(null);
+  const [skippedMiniGameRoundId, setSkippedMiniGameRoundId] = useState(null);
   const snap = game.snapshot;
   if (!snap) return <Card><ActivityIndicator color={C.purple} /><Text style={[s.body, { textAlign: 'center', marginTop: 12 }]}>Riconnessione alla lobby…</Text><Button kind="secondary" title="Riprova" onPress={game.refresh} /><Button kind="light" title="Rimuovi sessione locale" onPress={() => game.forget('Sessione rimossa da questo dispositivo. Il posto nella lobby potrebbe rimanere occupato fino alla scadenza.')} /></Card>;
   if (snap.phase === 'waiting') return <Waiting game={game} snap={snap} />;
@@ -460,18 +461,28 @@ function Game({ game }) {
     onSaveWord: game.saveWord,
     onGameComplete: won => { if (won) game.action('mini-game-win', {}); },
   };
-  if (snap.phase === 'setup') return snap.round.wordmasterId === snap.me
-    ? <Setup key={snap.round.id} game={game} snap={snap} />
-    : <MiniGameScreen key={snap.round.id} snapshot={snap} {...miniGameProps} singleAttemptOnly={wordmasterIsBot} />;
+  if (snap.phase === 'setup') {
+    if (snap.round.wordmasterId === snap.me) return <Setup key={snap.round.id} game={game} snap={snap} />;
+    if (skippedMiniGameRoundId === snap.round.id) return <Card><Heading eyebrow={`MANCHE ${snap.round.number}`} title="In attesa del paroliere" subtitle="Hai saltato la sfida e rinunciato al vantaggio di questa manche." /><Notice>Quando il paroliere avrà terminato, potrai scegliere la tua risposta.</Notice></Card>;
+    return <MiniGameScreen
+      key={snap.round.id}
+      snapshot={snap}
+      {...miniGameProps}
+      singleAttemptOnly={wordmasterIsBot}
+      onSkip={() => setSkippedMiniGameRoundId(snap.round.id)}
+      onContinue={wordmasterIsBot ? () => setCompletedBotMiniGameRoundId(snap.round.id) : undefined}
+    />;
+  }
   if (snap.phase === 'round-result') return <RoundResult game={game} snap={snap} />;
   if (['initial-choices', 'discard', 'final-choices'].includes(snap.phase)) {
-    if (wordmasterIsBot && snap.round.wordmasterId !== snap.me && completedBotMiniGameRoundId !== snap.round.id) {
+    if (wordmasterIsBot && snap.round.wordmasterId !== snap.me && completedBotMiniGameRoundId !== snap.round.id && skippedMiniGameRoundId !== snap.round.id) {
       return <MiniGameScreen
         key={snap.round.id}
         snapshot={snap}
         {...miniGameProps}
         singleAttemptOnly
         onContinue={() => setCompletedBotMiniGameRoundId(snap.round.id)}
+        onSkip={() => setSkippedMiniGameRoundId(snap.round.id)}
       />;
     }
     return <Choices key={`${snap.round.id}-${snap.phase}`} game={game} snap={snap} />;
