@@ -19,6 +19,7 @@ const LIGHT = { ink: '#202340', muted: '#626681', purple: '#5844C5', primary: '#
 const DARK = { ink: '#F4F2FA', muted: '#B9BCD0', purple: '#B9AAFF', primary: '#7060D8', pale: '#302B49', cream: '#171720', yellow: '#2D6664', heroAccent: '#BFE6D8', green: '#203C2D', dictionaryFound: '#24382C', dictionaryFoundBorder: '#3D6248', dictionaryMissing: '#3D3824', dictionaryMissingBorder: '#66582E', coral: '#482A28', coffee: '#D8B18C', coffeeInk: '#38291F', white: '#23232E', border: '#454554', field: '#2D2D39', edge: '#353541', divider: '#393945', subtle: '#33333F', discarded: '#30303A', errorInk: '#FFB7A9', placeholder: '#A8A9B8', success: '#77D69A', heroTag: '#E1DBFF', heroText: '#F5F2FF' };
 let C = LIGHT;
 let s;
+const normalizeDictionaryText = value => String(value || '').normalize('NFKC').trim().toLowerCase();
 
 function Button({ title, onPress, disabled, onDisabledPress, kind = 'primary', icon }) {
   const scale = useRef(new Animated.Value(1)).current;
@@ -254,6 +255,7 @@ function Flashcards({ words, onOpenMemo }) {
 function Setup({ game, snap }) {
   const [form, setForm] = useState({ prompt: '', options: ['', '', '', '', ''], correct: null, suggested: null });
   const [replaceConfirmation, setReplaceConfirmation] = useState(false);
+  const manualSuggestion = useRef(null);
   const [difficulty, setDifficulty] = useState('facile');
   const [lookup, setLookup] = useState({ status: 'idle', translations: [] });
   const [suggestionBusy, setSuggestionBusy] = useState(false);
@@ -282,7 +284,21 @@ function Setup({ game, snap }) {
     backgroundColor: promptInDictionary ? C.dictionaryFound : C.dictionaryMissing,
     borderColor: promptInDictionary ? C.dictionaryFoundBorder : C.dictionaryMissingBorder,
   } : null;
-  const updateForm = changes => { setForm(old => old.suggested ? old : { ...old, ...changes }); setReplaceConfirmation(false); };
+  const updateForm = changes => {
+    if (form.suggested) return;
+    const updated = { ...form, ...changes };
+    const previousSuggestion = manualSuggestion.current;
+    if (previousSuggestion && typeof changes.prompt === 'string' && normalizeDictionaryText(changes.prompt) !== previousSuggestion.prompt) {
+      if (normalizeDictionaryText(form.options[previousSuggestion.index]) === normalizeDictionaryText(previousSuggestion.translation)) {
+        updated.options = [...updated.options];
+        updated.options[previousSuggestion.index] = '';
+        updated.correct = null;
+      }
+      manualSuggestion.current = null;
+    }
+    setForm(updated);
+    setReplaceConfirmation(false);
+  };
   const suggest = async () => {
     if (suggestionBusy) return;
     setSuggestionBusy(true); setDictionaryError(''); setReplaceConfirmation(false);
@@ -335,7 +351,7 @@ function Setup({ game, snap }) {
       const optionInputStyle = lockedCorrect ? { backgroundColor: C.dictionaryFound, borderColor: C.dictionaryFoundBorder } : null;
       return <View key={i} style={s.setupRow}><View style={{ flex: 1 }}><Input label={`Opzione ${i + 1}${suggested?.index === i ? ' · corretta (bloccata)' : dictionaryCorrect ? ' · corretta dal dizionario (bloccata)' : ''}${duplicateIndexes.includes(i) ? ' · duplicata' : ''}`} placeholder="Parola inglese" value={value} editable={!suggested && !dictionaryCorrect} onChangeText={v => updateForm({ options: options.map((x, n) => n === i ? v : x) })} inputStyle={optionInputStyle} /></View><Pressable accessibilityRole="button" accessibilityLabel={`Genera opzione fake inglese ${i + 1}`} accessibilityHint={`Crea una variante meme di ${prompt}`} accessibilityState={{ disabled: fakeOptionDisabled }} disabled={fakeOptionDisabled} onPress={() => generateFakeOption(i)} style={({ pressed }) => [s.fakeOptionButton, fakeOptionDisabled && s.fakeOptionButtonDisabled, pressed && s.pressed]}><Text style={s.fakeOptionEmoji}>🤡</Text></Pressable><Pressable accessibilityRole="radio" accessibilityLabel={`Opzione ${i + 1} corretta`} accessibilityState={{ checked: selectedCorrect === i, disabled: !!suggested || dictionaryCorrectIndex !== null }} disabled={!!suggested || dictionaryCorrectIndex !== null} onPress={() => updateForm({ correct: i })} style={[s.radio, selectedCorrect === i && s.radioOn]}><MaterialCommunityIcons name={selectedCorrect === i ? 'check' : 'check-outline'} size={21} color={selectedCorrect === i ? 'white' : C.muted} /></Pressable></View>;
     })}
-    {suggested && <Button kind="light" title="Passa alla compilazione manuale" icon="pencil-outline" onPress={() => { setForm(old => ({ ...old, suggested: null })); setReplaceConfirmation(false); }} />}
+    {suggested && <Button kind="light" title="Passa alla compilazione manuale" icon="pencil-outline" onPress={() => { manualSuggestion.current = { prompt: normalizeDictionaryText(prompt), index: suggested.index, translation: options[suggested.index] }; setForm(old => ({ ...old, suggested: null })); setReplaceConfirmation(false); }} />}
     {duplicateIndexes.length > 0 && <Notice color={C.coral}>Le opzioni {duplicateIndexes.map(index => index + 1).join(', ')} sono uguali. Inserisci parole diverse per continuare.</Notice>}
     <Text style={s.helper}>{suggested || dictionaryCorrectIndex !== null ? '✓ La risposta corretta è selezionata automaticamente e bloccata.' : '✓ Indica la risposta corretta.'}</Text><Button title="Procedi" icon="arrow-right" disabled={!valid || game.busy || suggestionBusy} onPress={() => game.action('setup', { prompt, options, correctIndex: selectedCorrect, ...(suggested?.sense ? { sense: suggested.sense } : {}) })} />
   </Card>;
