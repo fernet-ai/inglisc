@@ -16,6 +16,8 @@ export default function useGame() {
   const [error, setError] = useState('');
   const [uncertain, setUncertain] = useState(false);
   const [memo, setMemo] = useState([]);
+  const memoRef = useRef([]);
+  const memoWrite = useRef(Promise.resolve());
   const [secret, setSecret] = useState(null);
   const [activeUsers, setActiveUsers] = useState(0);
   const [coffeeCount, setCoffeeCount] = useState(0);
@@ -56,7 +58,7 @@ export default function useGame() {
         const list = words[1] ? JSON.parse(words[1]) : [];
         const known = savedSecret[1] ? JSON.parse(savedSecret[1]) : null;
         if (!live) return;
-        if (Array.isArray(list)) setMemo(list);
+        if (Array.isArray(list)) { memoRef.current = list; setMemo(list); }
         if (stored?.code && stored?.token && stored?.url) {
           current.current = stored; setSession(stored); setSecret(known);
           if (stored.url !== serverUrl) setError('Il server configurato è cambiato: ripristina l’URL originale oppure rimuovi la sessione locale.');
@@ -218,14 +220,25 @@ export default function useGame() {
     return true;
   });
   const updateMemo = async (items) => {
-    try { await AsyncStorage.setItem(MEMO, JSON.stringify(items)); setMemo(items); }
-    catch { setError('Impossibile salvare il memo sul dispositivo.'); }
+    const previous = memoRef.current;
+    const next = typeof items === 'function' ? items(previous) : items;
+    memoRef.current = next;
+    setMemo(next);
+    const write = memoWrite.current.then(() => AsyncStorage.setItem(MEMO, JSON.stringify(next)));
+    memoWrite.current = write.catch(() => {});
+    try { await write; return true; }
+    catch {
+      if (memoRef.current === next) { memoRef.current = previous; setMemo(previous); }
+      setError('Impossibile salvare il memo sul dispositivo.');
+      return false;
+    }
   };
   const saveWord = (result) => {
-    const text = result.options.find(o => o.id === result.correctOptionId)?.text;
-    if (!text) return;
-    if (!memo.some(w => w.prompt === result.prompt && w.text === text)) updateMemo([{ prompt: result.prompt, text }, ...memo]);
+    const text = result?.text || result?.options?.find(o => o.id === result.correctOptionId)?.text;
+    if (!result?.prompt || !text) return Promise.resolve(false);
+    if (memoRef.current.some(w => w.prompt === result.prompt && w.text === text)) return Promise.resolve(false);
+    return updateMemo([{ prompt: result.prompt, text }, ...memoRef.current]);
   };
   const retry = () => run(async () => { await refresh(current.current); return true; });
-  return { session, snapshot, ready, busy: busy || uncertain, serverWaking, error, setError, enter, action, forget, refresh: retry, memo, saveWord, removeWord: index => updateMemo(memo.filter((_, i) => i !== index)), secret, activeUsers, coffeeCount, offerCoffee, openLobbies };
+  return { session, snapshot, ready, busy: busy || uncertain, serverWaking, error, setError, enter, action, forget, refresh: retry, memo, saveWord, removeWord: index => updateMemo(items => items.filter((_, i) => i !== index)), secret, activeUsers, coffeeCount, offerCoffee, openLobbies };
 }

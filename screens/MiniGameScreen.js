@@ -3,9 +3,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import MiniGameContainer from '../components/MiniGameContainer';
 
-export default function MiniGameScreen({ snapshot, onGameComplete }) {
+export default function MiniGameScreen({ snapshot, onGameComplete, onContinue, memoWords, onSaveWord, singleAttemptOnly = false }) {
   const isWordmaster = snapshot?.round?.wordmasterId === snapshot?.me;
-  if (isWordmaster || snapshot?.phase !== 'setup') return null;
+  if (isWordmaster) return null;
 
   return (
     <View style={styles.screen}>
@@ -15,22 +15,26 @@ export default function MiniGameScreen({ snapshot, onGameComplete }) {
           <Text style={styles.kicker}>MENTRE ASPETTI</Text>
         </View>
         <Text style={styles.title}>Allena l’intuito.</Text>
-        <Text style={styles.subtitle}>La parola è corretta? Scegli al volo e conquista un aiuto per la manche.</Text>
+        <Text style={styles.subtitle}>{singleAttemptOnly ? 'Hai un solo tentativo da 60 secondi. Al termine passerai alla parola da indovinare.' : 'La parola è corretta? Scegli al volo e conquista un aiuto per la manche.'}</Text>
         <View style={styles.rules}>
-          <View style={styles.rule}><Text style={styles.rulePoint}>+2</Text><Text style={styles.ruleText}>se indovini</Text></View>
+          <View style={styles.rule}><Text style={styles.rulePoint}>+1</Text><Text style={styles.ruleText}>se indovini</Text></View>
           <View style={styles.ruleDivider} />
-          <View style={styles.rule}><Text style={styles.rulePointMinus}>−1</Text><Text style={styles.ruleText}>se sbagli</Text></View>
+          <View style={styles.rule}><Text style={styles.rulePointMinus}>−2</Text><Text style={styles.ruleText}>se sbagli</Text></View>
           <View style={styles.ruleDivider} />
           <View style={styles.rule}><Text style={styles.rulePoint}>20</Text><Text style={styles.ruleText}>punti in 60s</Text></View>
         </View>
       </LinearGradient>
 
       <MiniGameContainer
+        memoWords={memoWords}
+        onSaveWord={onSaveWord}
         onGameComplete={(won, score, attempt) => {
           if (won) onGameComplete?.(true, score, attempt);
         }}
+        onContinue={singleAttemptOnly ? onContinue : undefined}
         timePerAttempt={60}
         targetScore={20}
+        allowRetry={!singleAttemptOnly}
       />
     </View>
   );

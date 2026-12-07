@@ -170,6 +170,7 @@ function Rules() { return <View style={s.rulesPage}><Heading eyebrow="LE REGOLE"
       <View style={s.rulesScoreRow}><View style={s.rulesScoreDescription}><MaterialCommunityIcons name="swap-horizontal-circle-outline" size={19} color={C.purple} /><Text style={s.rulesScoreLabel}>Solo uno indovina cambiando idea</Text></View><Text style={[s.rulesScorePoints, s.rulesScoreNeutral]}>+1</Text></View>
       <View style={s.rulesScoreRow}><View style={s.rulesScoreDescription}><MaterialCommunityIcons name="close-circle-outline" size={19} color={C.errorInk} /><Text style={s.rulesScoreLabel}>Negli altri casi</Text></View><Text style={[s.rulesScorePoints, s.rulesScoreZero]}>+0</Text></View>
     </View><Text style={s.body}>Alla fine delle manche scelte dal creatore vince chi ha più punti: in caso di pareggio, la classifica è condivisa.</Text></Card>
+    <Card><Text style={s.sectionTitle}>Per chi aspetta il paroliere</Text><Text style={s.body}>Quando non sei il paroliere, puoi allenarti con carte di traduzione mentre aspetti: ogni risposta giusta vale +1, ogni errore −2. Raggiungi 20 punti in 60 secondi per ottenere un aiuto nella scelta finale. Le parole incontrate si possono salvare nel Memo.</Text></Card>
   </View>
 </View>; }
 function Memo({ game, onStart }) { return <View style={s.memoPage}><Heading eyebrow="LA TUA COLLEZIONE" title="Memo parole" subtitle="Le parole salvate dai risultati restano solo su questo dispositivo." /><Pressable accessibilityRole="button" accessibilityLabel={`Apri flashcards, ${game.memo.length} ${game.memo.length === 1 ? 'parola' : 'parole'} disponibili`} onPress={onStart} style={({ pressed }) => [s.flashcardsButton, pressed && s.pressed]}><View style={s.flashcardsIconWrap}><MaterialCommunityIcons name="cards-outline" size={26} color={C.white} /></View><View style={s.flashcardsCopy}><Text style={s.flashcardsTitle}>Flashcards</Text><Text style={s.flashcardsSubtitle}>{game.memo.length ? `Ripassa le tue parole salvate · ${game.memo.length} disponibili` : 'Allenati nel memorizzare le parole salvate'}</Text></View><MaterialCommunityIcons name="arrow-right" size={22} color={C.purple} /></Pressable>{game.memo.length === 0 ? <Card><Text style={s.sectionTitle}>Ancora tutto da scrivere ✨</Text><Text style={s.body}>Alla fine di una manche puoi salvare la parola e la sua traduzione qui.</Text></Card> : game.memo.map((w, i) => <Card key={`${w.prompt}-${w.text}-${i}`}><View style={s.rowBetween}><View style={{ flex: 1 }}><Text style={s.word}>{w.prompt}</Text><Text style={s.body}>{w.text}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`Elimina ${w.prompt} dal memo`} onPress={() => game.removeWord(i)} style={s.iconButton}><MaterialCommunityIcons name="trash-can-outline" size={24} color={C.purple} /></Pressable></View></Card>)}</View>; }
@@ -447,14 +448,34 @@ function GameResult({ game, snap }) { return <><Card><Heading eyebrow="PARTITA C
   <Card>{snap.hostId === snap.me ? <Button title="Giochiamo ancora" icon="refresh" disabled={game.busy} onPress={() => game.action('rematch')} /> : <Notice>Il creatore può iniziare una rivincita nella stessa lobby.</Notice>}</Card></>; }
 
 function Game({ game }) {
+  const [completedBotMiniGameRoundId, setCompletedBotMiniGameRoundId] = useState(null);
   const snap = game.snapshot;
   if (!snap) return <Card><ActivityIndicator color={C.purple} /><Text style={[s.body, { textAlign: 'center', marginTop: 12 }]}>Riconnessione alla lobby…</Text><Button kind="secondary" title="Riprova" onPress={game.refresh} /><Button kind="light" title="Rimuovi sessione locale" onPress={() => game.forget('Sessione rimossa da questo dispositivo. Il posto nella lobby potrebbe rimanere occupato fino alla scadenza.')} /></Card>;
   if (snap.phase === 'waiting') return <Waiting game={game} snap={snap} />;
   if (snap.phase === 'game-result') return <GameResult game={game} snap={snap} />;
   if (!snap.round) return <Notice>Aggiornamento della manche in corso…</Notice>;
-  if (snap.phase === 'setup') return snap.round.wordmasterId === snap.me ? <Setup key={snap.round.id} game={game} snap={snap} /> : <MiniGameScreen snapshot={snap} gameCode={snap.code} playerToken={game.token} onGameComplete={(won) => { if (won) { game.action('mini-game-win', {}); } }} />;
+  const wordmasterIsBot = snap.players.find(player => player.id === snap.round.wordmasterId)?.isBot;
+  const miniGameProps = {
+    memoWords: game.memo,
+    onSaveWord: game.saveWord,
+    onGameComplete: won => { if (won) game.action('mini-game-win', {}); },
+  };
+  if (snap.phase === 'setup') return snap.round.wordmasterId === snap.me
+    ? <Setup key={snap.round.id} game={game} snap={snap} />
+    : <MiniGameScreen key={snap.round.id} snapshot={snap} {...miniGameProps} singleAttemptOnly={wordmasterIsBot} />;
   if (snap.phase === 'round-result') return <RoundResult game={game} snap={snap} />;
-  if (['initial-choices', 'discard', 'final-choices'].includes(snap.phase)) return <Choices key={`${snap.round.id}-${snap.phase}`} game={game} snap={snap} />;
+  if (['initial-choices', 'discard', 'final-choices'].includes(snap.phase)) {
+    if (wordmasterIsBot && snap.round.wordmasterId !== snap.me && completedBotMiniGameRoundId !== snap.round.id) {
+      return <MiniGameScreen
+        key={snap.round.id}
+        snapshot={snap}
+        {...miniGameProps}
+        singleAttemptOnly
+        onContinue={() => setCompletedBotMiniGameRoundId(snap.round.id)}
+      />;
+    }
+    return <Choices key={`${snap.round.id}-${snap.phase}`} game={game} snap={snap} />;
+  }
   return <Notice>Stato della partita non riconosciuto. Riprova ad aggiornare.</Notice>;
 }
 

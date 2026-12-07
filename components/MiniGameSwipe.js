@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Dimensions, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { calculatePoints } from '../services/miniGameService';
 
 const COLORS = {
   ink: '#202340',
@@ -22,7 +24,13 @@ const { width: screenWidth } = Dimensions.get('window');
 export default function MiniGameSwipe({
   cards,
   onGameEnd,
+  onCardAnswered,
+  seenWords = [],
+  memoWords = [],
+  onSaveWord,
   onRetry,
+  onContinue,
+  allowRetry = true,
   attemptNumber = 1,
   timeLimit = 60,
   targetScore = 20,
@@ -34,6 +42,8 @@ export default function MiniGameSwipe({
   const [won, setWon] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [answering, setAnswering] = useState(false);
+  const [savedWords, setSavedWords] = useState({});
+  const [savingWords, setSavingWords] = useState({});
   const panX = useRef(new Animated.Value(0)).current;
   const panY = useRef(new Animated.Value(0)).current;
   const scoreRef = useRef(0);
@@ -41,8 +51,10 @@ export default function MiniGameSwipe({
   const answeringRef = useRef(false);
   const timerRef = useRef(null);
   const onGameEndRef = useRef(onGameEnd);
+  const onCardAnsweredRef = useRef(onCardAnswered);
   const currentCardRef = useRef(null);
   onGameEndRef.current = onGameEnd;
+  onCardAnsweredRef.current = onCardAnswered;
 
   const finishGame = useCallback((didWin, finalScore) => {
     if (finishedRef.current) return;
@@ -60,10 +72,12 @@ export default function MiniGameSwipe({
     answeringRef.current = true;
     setAnswering(true);
     const isRight = saidCorrect === card.isCorrect;
-    const nextScore = scoreRef.current + (isRight ? 2 : -1);
+    onCardAnsweredRef.current?.({ prompt: card.prompt, text: card.translation || (card.isCorrect ? card.option : '') });
+    const points = calculatePoints(isRight);
+    const nextScore = scoreRef.current + points;
     scoreRef.current = nextScore;
     setScore(nextScore);
-    setFeedback(isRight ? 'Esatto! +2' : 'Non proprio, −1');
+    setFeedback(isRight ? `Esatto! +${points}` : `Non proprio, ${points}`);
 
     const direction = saidCorrect ? 1 : -1;
     Animated.parallel([
@@ -83,14 +97,18 @@ export default function MiniGameSwipe({
         return;
       }
 
-      setCurrentIndex(index => (index + 1) % cards.length);
+      if (currentIndex + 1 >= cards.length) {
+        finishGame(false, nextScore);
+        return;
+      }
+      setCurrentIndex(currentIndex + 1);
       setFeedback(null);
       panX.setValue(0);
       panY.setValue(0);
       answeringRef.current = false;
       setAnswering(false);
     });
-  }, [cards.length, finishGame, panX, panY, targetScore]);
+  }, [cards.length, currentIndex, finishGame, panX, panY, targetScore]);
 
   const answerRef = useRef(answer);
   answerRef.current = answer;
@@ -136,6 +154,17 @@ export default function MiniGameSwipe({
   currentCardRef.current = card;
   const progress = Math.max(0, Math.min(1, score / targetScore));
   const rotate = panX.interpolate({ inputRange: [-200, 0, 200], outputRange: ['-9deg', '0deg', '9deg'], extrapolate: 'clamp' });
+  const memoKey = word => `${word.prompt.normalize('NFKC').trim().toLocaleLowerCase()}\u0000${word.text.normalize('NFKC').trim().toLocaleLowerCase()}`;
+  const saveWord = async word => {
+    const key = memoKey(word);
+    if (savedWords[key] || memoWords.some(item => memoKey(item) === key) || !onSaveWord) return;
+    setSavingWords(previous => ({ ...previous, [key]: true }));
+    try {
+      if (await onSaveWord(word)) setSavedWords(previous => ({ ...previous, [key]: true }));
+    } finally {
+      setSavingWords(previous => ({ ...previous, [key]: false }));
+    }
+  };
 
   if (gameEnded) {
     return (
@@ -151,10 +180,40 @@ export default function MiniGameSwipe({
             <View style={[styles.resultProgress, { width: `${progress * 100}%` }, won && styles.resultProgressWon]} />
           </View>
           <Text style={[styles.resultCopy, won && styles.resultLightText]}>
-            {won ? 'Il regalo ti aspetta nella prossima manche.' : 'Un altro minuto e puoi ancora conquistare il regalo.'}
+            {won ? 'Hai conquistato un aiuto per la scelta finale.' : allowRetry ? 'Un altro minuto e puoi ancora conquistare il regalo.' : 'Hai un solo tentativo in questa manche.'}
           </Text>
-          {!won && <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retryButton}><Text style={styles.retryButtonText}>Riprova subito</Text></Pressable>}
+          {!won && allowRetry && <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retryButton}><Text style={styles.retryButtonText}>Riprova subito</Text></Pressable>}
         </LinearGradient>
+        {won && <View style={styles.wordsPanel}>
+          <View style={styles.wordsHeader}>
+            <View><Text style={styles.wordsEyebrow}>IL TUO ALLENAMENTO</Text><Text style={styles.wordsTitle}>Parole incontrate</Text></View>
+            <View style={styles.wordsCount}><Text style={styles.wordsCountText}>{seenWords.length}</Text></View>
+          </View>
+          {seenWords.length === 0
+            ? <Text style={styles.noWords}>Non hai ancora incontrato parole da salvare.</Text>
+            : <ScrollView style={styles.wordsList} nestedScrollEnabled>
+              {seenWords.map((word, index) => {
+                const key = memoKey(word);
+                const isSaved = !!savedWords[key] || memoWords.some(item => memoKey(item) === key);
+                const isSaving = !!savingWords[key];
+                return <View key={`${key}-${index}`} style={styles.wordRow}>
+                  <View style={styles.wordCopy}><Text style={styles.wordPrompt}>{word.prompt}</Text><Text style={styles.wordTranslation}>{word.text}</Text></View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={isSaved ? `${word.prompt} già nel Memo` : `Salva ${word.prompt} nel Memo`}
+                    accessibilityState={{ disabled: isSaved || isSaving }}
+                    disabled={isSaved || isSaving || !onSaveWord}
+                    onPress={() => saveWord(word)}
+                    style={({ pressed }) => [styles.saveWordButton, (isSaved || isSaving) && styles.saveWordButtonDisabled, pressed && styles.buttonPressed]}
+                  >
+                    <MaterialCommunityIcons name="bookmark-outline" size={20} color={COLORS.purple} />
+                    <Text style={styles.saveWordText}>{isSaving ? 'Salvataggio…' : isSaved ? 'Salvata nel memo' : 'Salva nel memo'}</Text>
+                  </Pressable>
+                </View>;
+              })}
+            </ScrollView>}
+        </View>}
+        {onContinue && <Pressable accessibilityRole="button" onPress={onContinue} style={styles.retryButton}><Text style={styles.retryButtonText}>Vai alla manche</Text></Pressable>}
       </View>
     );
   }
@@ -193,13 +252,13 @@ export default function MiniGameSwipe({
             <View style={styles.translationPill}>
               <Text accessibilityLiveRegion="polite" style={styles.option}>{card.option}</Text>
             </View>
-            <View style={styles.cardBottom}><Text style={styles.cardBottomText}>+2 se giusta</Text><View style={styles.cardBottomDot} /><Text style={styles.cardBottomText}>−1 se sbagli</Text></View>
+            <View style={styles.cardBottom}><Text style={styles.cardBottomText}>+1 se giusta</Text><View style={styles.cardBottomDot} /><Text style={styles.cardBottomText}>−2 se sbagli</Text></View>
           </LinearGradient>
         </Animated.View>
       </View>
 
       <Text style={[styles.feedback, feedback && (feedback.startsWith('Esatto') ? styles.feedbackGood : styles.feedbackBad)]}>
-        {feedback || 'Decidi con un tocco oppure scorri la carta'}
+        {feedback || 'Scegli Sì o No'}
       </Text>
       <View style={styles.actions}>
         <Pressable accessibilityRole="button" accessibilityLabel="No, non è corretta" disabled={answering} onPress={() => answer(false)} style={({ pressed }) => [styles.answerButton, styles.noButton, pressed && styles.buttonPressed]}>
@@ -209,7 +268,6 @@ export default function MiniGameSwipe({
           <Text style={styles.yesIcon}>✓</Text><Text style={styles.yesButtonText}>SÌ, CORRETTA</Text>
         </Pressable>
       </View>
-      <Text style={styles.footerHint}>Sul telefono puoi anche scorrere la carta ↔</Text>
     </View>
   );
 }
@@ -264,7 +322,6 @@ const styles = StyleSheet.create({
   noButtonText: { color: COLORS.coralInk, fontSize: 13, fontWeight: '900', letterSpacing: 0.6 },
   yesIcon: { color: COLORS.white, fontSize: 18, fontWeight: '800' },
   yesButtonText: { color: COLORS.white, fontSize: 13, fontWeight: '900', letterSpacing: 0.45 },
-  footerHint: { color: '#89889B', fontSize: 10, textAlign: 'center', marginTop: 11 },
   resultWrap: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 14 },
   resultCard: { minHeight: 340, borderRadius: 24, padding: 26, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   resultCardLost: { borderColor: '#E9E2D6', shadowColor: '#39305F', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 14, elevation: 3 },
@@ -284,6 +341,21 @@ const styles = StyleSheet.create({
   resultCopy: { color: COLORS.muted, textAlign: 'center', fontSize: 13, lineHeight: 19, marginTop: 15, maxWidth: 300 },
   retryButton: { backgroundColor: COLORS.purple, borderRadius: 14, paddingHorizontal: 22, paddingVertical: 13, marginTop: 19 },
   retryButtonText: { color: COLORS.white, fontSize: 13, fontWeight: '800' },
+  wordsPanel: { width: '100%', maxWidth: 510, alignSelf: 'center', marginTop: 15, backgroundColor: COLORS.white, borderColor: COLORS.border, borderWidth: 1, borderRadius: 18, padding: 15 },
+  wordsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  wordsEyebrow: { color: COLORS.purple, fontSize: 9, letterSpacing: 1.2, fontWeight: '900' },
+  wordsTitle: { color: COLORS.ink, fontSize: 16, fontWeight: '900', marginTop: 2 },
+  wordsCount: { minWidth: 30, height: 30, paddingHorizontal: 8, borderRadius: 15, backgroundColor: COLORS.pale, alignItems: 'center', justifyContent: 'center' },
+  wordsCountText: { color: COLORS.purple, fontSize: 12, fontWeight: '900' },
+  wordsList: { maxHeight: 250 },
+  noWords: { color: COLORS.muted, fontSize: 12, paddingVertical: 8 },
+  wordRow: { flexDirection: 'column', alignItems: 'stretch', gap: 9, borderTopWidth: 1, borderColor: '#EFEDF3', paddingVertical: 12 },
+  wordCopy: { flex: 1 },
+  wordPrompt: { color: COLORS.ink, fontSize: 14, fontWeight: '800' },
+  wordTranslation: { color: COLORS.muted, fontSize: 12, marginTop: 2 },
+  saveWordButton: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: COLORS.pale, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 10 },
+  saveWordButtonDisabled: { opacity: 0.43 },
+  saveWordText: { color: COLORS.purple, fontSize: 15, fontWeight: '800', textAlign: 'center' },
   emptyState: { backgroundColor: COLORS.cream, borderRadius: 18, padding: 22, alignItems: 'center' },
   emptyTitle: { color: COLORS.ink, fontSize: 16, fontWeight: '800' },
   emptyBody: { color: COLORS.muted, fontSize: 13, marginTop: 6, textAlign: 'center' },

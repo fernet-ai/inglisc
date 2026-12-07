@@ -17,16 +17,16 @@ try {
 /**
  * Generate random cards for the mini-game
  * @param {number} count - Number of cards to generate
- * @returns {Array} Array of cards with { prompt, option, isCorrect }
+ * @returns {Array} Cards with the prompt, displayed option and correct translation
  */
-function generateMiniGameCards(count = 10) {
+function generateMiniGameCards(count = 10, excludedPrompts = []) {
   if (!WORD_PAIRS || WORD_PAIRS.length === 0) {
     console.warn('No word pairs available for mini-game');
     return [];
   }
 
   const cards = [];
-  const usedPrompts = new Set();
+  const usedPrompts = new Set(excludedPrompts);
 
   while (cards.length < count && usedPrompts.size < WORD_PAIRS.length) {
     // Pick a random word pair
@@ -41,6 +41,7 @@ function generateMiniGameCards(count = 10) {
     if (Math.random() < 0.7) {
       cards.push({
         prompt,
+        translation: correctTranslation,
         option: correctTranslation,
         isCorrect: true,
       });
@@ -55,6 +56,7 @@ function generateMiniGameCards(count = 10) {
         const [, wrongTranslation] = Array.isArray(wrongPair) ? wrongPair : [wrongPair.prompt, wrongPair.translation];
         cards.push({
           prompt,
+          translation: correctTranslation,
           option: wrongTranslation,
           isCorrect: false,
         });
@@ -62,6 +64,7 @@ function generateMiniGameCards(count = 10) {
         // Fallback to correct if not enough pairs
         cards.push({
           prompt,
+          translation: correctTranslation,
           option: correctTranslation,
           isCorrect: true,
         });
@@ -75,10 +78,10 @@ function generateMiniGameCards(count = 10) {
 /**
  * Calculate points based on answer correctness
  * @param {boolean} isCorrect - Whether the answer was correct
- * @returns {number} Points gained (+2 or -1)
+ * @returns {number} Points gained (+1 or -2)
  */
 function calculatePoints(isCorrect) {
-  return isCorrect ? 2 : -1;
+  return isCorrect ? 1 : -2;
 }
 
 /**

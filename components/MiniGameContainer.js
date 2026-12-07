@@ -4,27 +4,40 @@ import MiniGameSwipe from './MiniGameSwipe';
 import { generateMiniGameCards } from '../services/miniGameService';
 
 const RETRY_DELAY = 2200;
+const CARDS_PER_ATTEMPT = 300;
 
 export default function MiniGameContainer({
   onGameComplete,
+  onContinue,
+  memoWords = [],
+  onSaveWord,
   timePerAttempt = 60,
   targetScore = 20,
+  allowRetry = true,
 }) {
   const [cards, setCards] = useState([]);
+  const [seenWords, setSeenWords] = useState([]);
   const [attemptNumber, setAttemptNumber] = useState(1);
   const [won, setWon] = useState(false);
   const [loading, setLoading] = useState(true);
   const [retrying, setRetrying] = useState(false);
   const retryTimer = useRef(null);
   const attemptFinished = useRef(false);
+  const seenWordsRef = useRef([]);
+  const usedPromptsRef = useRef(new Set());
   const onGameCompleteRef = useRef(onGameComplete);
   onGameCompleteRef.current = onGameComplete;
 
   const generateCards = useCallback(() => {
-    const newCards = generateMiniGameCards(15);
+    let newCards = generateMiniGameCards(CARDS_PER_ATTEMPT, [...usedPromptsRef.current]);
+    if (!newCards.length) {
+      usedPromptsRef.current.clear();
+      newCards = generateMiniGameCards(CARDS_PER_ATTEMPT);
+    }
     if (!newCards.length) {
       throw new Error('Nessuna coppia di parole disponibile per il mini-gioco.');
     }
+    newCards.forEach(card => usedPromptsRef.current.add(card.prompt));
     return newCards;
   }, []);
 
@@ -62,9 +75,19 @@ export default function MiniGameContainer({
       return;
     }
 
+    if (!allowRetry) return;
     setRetrying(true);
     retryTimer.current = setTimeout(startNextAttempt, RETRY_DELAY);
-  }, [startNextAttempt]);
+  }, [allowRetry, startNextAttempt]);
+
+  const handleCardAnswered = useCallback((word) => {
+    if (!word.prompt || !word.text) return;
+    const key = `${word.prompt.normalize('NFKC').trim().toLocaleLowerCase()}\u0000${word.text.normalize('NFKC').trim().toLocaleLowerCase()}`;
+    if (seenWordsRef.current.some(item => `${item.prompt.normalize('NFKC').trim().toLocaleLowerCase()}\u0000${item.text.normalize('NFKC').trim().toLocaleLowerCase()}` === key)) return;
+    const nextWords = [...seenWordsRef.current, word];
+    seenWordsRef.current = nextWords;
+    setSeenWords(nextWords);
+  }, []);
 
   if (loading) {
     return <View style={styles.loading}><ActivityIndicator color="#5844C5" /><Text style={styles.loadingText}>Prepariamo le carte…</Text></View>;
@@ -81,7 +104,13 @@ export default function MiniGameContainer({
         cards={cards}
         attemptNumber={attemptNumber}
         onGameEnd={handleGameEnd}
-        onRetry={startNextAttempt}
+        onCardAnswered={handleCardAnswered}
+        seenWords={seenWords}
+        memoWords={memoWords}
+        onSaveWord={onSaveWord}
+        onContinue={onContinue}
+        onRetry={allowRetry ? startNextAttempt : undefined}
+        allowRetry={allowRetry}
         timeLimit={timePerAttempt}
         targetScore={targetScore}
       />

@@ -34,16 +34,16 @@ Serve ispirazione? Il pulsante **Genera suggerimento** prepara parola e opzioni:
 
 Il gioco segnala se parola e traduzione sono presenti nel dizionario. Una coppia non verificata può comunque essere usata, ma influisce sul punteggio del paroliere se nessuno indovina.
 
-### 2. Gli altri giocatori scelgono (con Mini-Game!)
+### 2. Una sfida durante l'attesa
 
-Mentre il paroliere prepara la sfida, gli altri due giocatori non restano con le mani in mano! Si apre un **mini-gioco Tinder-like** dove devono testare le loro conoscenze:
+Mentre il paroliere prepara la manche, gli altri due giocatori possono allenarsi con una serie di carte: per ogni parola italiana, valutano se la traduzione inglese proposta è corretta. Il minigioco è per chi deve indovinare, non per il paroliere. Si risponde con i pulsanti **Sì** e **No**.
 
-- **Meccanica:** Vedono una carta italiana e una traduzione inglese. Con uno swipe rispondono se è corretta o sbagliata.
-- **Punteggi:** +2 punti per ogni risposta giusta, -1 per ogni sbagliata.
-- **Obiettivo:** Raggiungere 20 punti in 60 secondi. Se il paroliere è lento, hanno altri tentativi!
-- **Ricompensa:** Chi vince il mini-gioco ottiene un **powerup**: nella fase di scarto, può rivelare una risposta sbagliata in aggiunta a quella scartata dal paroliere (utilissimo per la strategia!).
+- Una risposta corretta vale **+1 punto**; una risposta sbagliata vale **−2 punti**.
+- L'obiettivo è raggiungere **20 punti entro 60 secondi**. Se il paroliere è un altro giocatore e sta ancora preparando la manche, si può iniziare un nuovo tentativo. Se il paroliere è un bot, hai un solo tentativo: al termine passi alla sua manche.
+- Chi raggiunge l'obiettivo ottiene un aiuto per la manche: nella scelta finale può escludere una risposta sicuramente sbagliata, oltre a quella eliminata dal paroliere.
+- Dopo la vittoria, le parole incontrate sono disponibili per il ripasso e si possono salvare nel **Memo parole**.
 
-Poi, una volta completata la preparazione, i due avversari scelgono ciascuno una risposta **in segreto**. Possono anche scegliere la stessa opzione. Quando entrambi hanno risposto, le loro scelte diventano visibili.
+Completata la preparazione, i due avversari scelgono ciascuno una risposta **in segreto**. Possono anche scegliere la stessa opzione. Quando entrambi hanno risposto, le loro scelte diventano visibili.
 
 ### 3. Il paroliere scarta
 

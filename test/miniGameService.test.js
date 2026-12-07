@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { generateMiniGameCards, hasWonMiniGame, generateHint } = require('../services/miniGameService');
+const { generateMiniGameCards, calculatePoints, hasWonMiniGame, generateHint } = require('../services/miniGameService');
 
 test('generates card array with correct structure', () => {
   const cards = generateMiniGameCards(5);
@@ -12,9 +12,11 @@ test('generates card array with correct structure', () => {
   cards.forEach(card => {
     assert(card.hasOwnProperty('prompt'));
     assert(card.hasOwnProperty('option'));
+    assert(card.hasOwnProperty('translation'));
     assert(card.hasOwnProperty('isCorrect'));
     assert(typeof card.prompt === 'string');
     assert(typeof card.option === 'string');
+    assert(typeof card.translation === 'string');
     assert(typeof card.isCorrect === 'boolean');
   });
 });
@@ -24,6 +26,15 @@ test('generates unique prompts', () => {
   const prompts = new Set(cards.map(c => c.prompt));
   
   assert.equal(prompts.size, cards.length);
+});
+
+test('excludes prompts used by previous attempts', () => {
+  const firstAttempt = generateMiniGameCards(20);
+  const usedPrompts = new Set(firstAttempt.map(card => card.prompt));
+  const nextAttempt = generateMiniGameCards(20, [...usedPrompts]);
+
+  assert.equal(nextAttempt.length, 20);
+  assert.ok(nextAttempt.every(card => !usedPrompts.has(card.prompt)));
 });
 
 test('generates mix of correct and incorrect options', () => {
@@ -45,6 +56,11 @@ test('hasWonMiniGame returns correct boolean', () => {
   assert(hasWonMiniGame(25, 20) === true);
   assert(hasWonMiniGame(19, 20) === false);
   assert(hasWonMiniGame(0, 20) === false);
+});
+
+test('awards one point for a correct answer and deducts two for a wrong answer', () => {
+  assert.equal(calculatePoints(true), 1);
+  assert.equal(calculatePoints(false), -2);
 });
 
 test('generateHint returns valid option from wrong answers', () => {
