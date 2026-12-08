@@ -136,10 +136,10 @@ export default function MiniGameSwipe({
         finishGame(false, nextScore);
         return;
       }
-      setCurrentIndex(currentIndex + 1);
-      setFeedback(null);
       panX.setValue(0);
       panY.setValue(0);
+      setCurrentIndex(currentIndex + 1);
+      setFeedback(null);
       answeringRef.current = false;
       setAnswering(false);
     });
@@ -279,18 +279,19 @@ export default function MiniGameSwipe({
                 const isSaved = !!savedWords[key] || memoWords.some(item => memoKey(item) === key);
                 const isSaving = !!savingWords[key];
                 return <View key={`${key}-${index}`} style={styles.wordRow}>
-                  <View style={styles.wordCopy}><Text style={styles.wordPrompt}>{word.prompt}</Text><Text style={styles.wordTranslation}>{word.text}</Text></View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={isSaved ? `${word.prompt} già nel Memo` : `Salva ${word.prompt} nel Memo`}
-                    accessibilityState={{ disabled: isSaved || isSaving }}
-                    disabled={isSaved || isSaving || !onSaveWord}
-                    onPress={() => saveWord(word)}
-                    style={({ pressed }) => [styles.saveWordButton, (isSaved || isSaving) && styles.saveWordButtonDisabled, pressed && styles.buttonPressed]}
-                  >
-                    <MaterialCommunityIcons name="bookmark-outline" size={20} color={colors.purple} />
-                    <Text style={styles.saveWordText}>{isSaving ? 'Salvataggio…' : isSaved ? 'Salvata nel memo' : 'Salva nel memo'}</Text>
-                  </Pressable>
+                  <View style={styles.wordRowContent}>
+                    <View style={styles.wordCopy}><Text style={styles.wordPrompt}>{word.prompt}</Text><Text style={styles.wordTranslation}>{word.text}</Text></View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={isSaved ? `${word.prompt} già nel Memo` : `Salva ${word.prompt} nel Memo`}
+                      accessibilityState={{ disabled: isSaved || isSaving }}
+                      disabled={isSaved || isSaving || !onSaveWord}
+                      onPress={() => saveWord(word)}
+                      style={({ pressed }) => [styles.saveWordButton, (isSaved || isSaving) && styles.saveWordButtonDisabled, pressed && styles.buttonPressed]}
+                    >
+                      <MaterialCommunityIcons name={isSaved ? 'bookmark' : 'bookmark-outline'} size={22} color={colors.purple} />
+                    </Pressable>
+                  </View>
                 </View>;
               })}
             </ScrollView>}
@@ -444,11 +445,12 @@ function createStyles(colors, compact) {
     wordsCountText: { color: colors.purple, fontSize: 12, fontWeight: '900' },
     wordsList: { maxHeight: 250 },
     noWords: { color: colors.muted, fontSize: 12, paddingVertical: 8 },
-    wordRow: { flexDirection: 'column', alignItems: 'stretch', gap: 9, borderTopWidth: 1, borderColor: colors.divider, paddingVertical: 12 },
+    wordRow: { borderTopWidth: 1, borderColor: colors.divider, paddingVertical: 12 },
+    wordRowContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
     wordCopy: { flex: 1, minWidth: 0 },
     wordPrompt: { color: colors.ink, fontSize: 14, fontWeight: '800' },
     wordTranslation: { color: colors.muted, fontSize: 12, marginTop: 2 },
-    saveWordButton: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.pale, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 10 },
+    saveWordButton: { padding: 8, minHeight: 40, minWidth: 40, alignItems: 'center', justifyContent: 'center' },
     saveWordButtonDisabled: { opacity: 0.43 },
     saveWordText: { color: colors.purple, fontSize: compact ? 13 : 15, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
     emptyState: { backgroundColor: colors.cream, borderRadius: 18, padding: compact ? 16 : 22, alignItems: 'center' },

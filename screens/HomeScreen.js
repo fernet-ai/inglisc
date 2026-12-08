@@ -1,7 +1,8 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View, Alert, TouchableOpacity, Image, Dimensions } from 'react-native';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button ,Text,TextInput, useTheme } from 'react-native-paper';
+import { SessionManager } from '../services/SessionManager';
 
 export default function HomeScreen({ navigation }) {
     
@@ -10,6 +11,15 @@ export default function HomeScreen({ navigation }) {
   const theme = useTheme(); 
 
   const [nickname, setNickname] = useState('');
+
+  // Carica nickname salvato al primo render
+  useEffect(() => {
+    const loadSavedNickname = async () => {
+      const saved = await SessionManager.loadNickname();
+      setNickname(saved);
+    };
+    loadSavedNickname();
+  }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, serverUrl } from './LobbyService';
+import { SessionManager } from './SessionManager';
 
 const SESSION = '@inglisc/session-v1';
 const MEMO = '@inglisc/memo-v1';
@@ -48,11 +49,17 @@ export default function useGame() {
     revision.current = -1;
     setSession(null); setSnapshot(null); setSecret(null); setUncertain(false); setError(message);
     try { await AsyncStorage.multiRemove([SESSION, SECRET]); } catch { setError('Impossibile aggiornare la memoria locale.'); }
+    // Cancella anche il nickname salvato al logout
+    try { await SessionManager.clearSession(); } catch { setError('Impossibile cancellare la sessione dal dispositivo.'); }
   }, []);
   useEffect(() => {
     let live = true;
     (async () => {
       try {
+        // Pulisci sessioni fantasma scadute
+        const cleanup = await SessionManager.cleanupGhostSessions();
+        if (cleanup.cleaned) console.log('Sessione fantasma pulita:', cleanup.reason);
+
         const [saved, words, savedSecret] = await AsyncStorage.multiGet([SESSION, MEMO, SECRET]);
         const stored = saved[1] ? JSON.parse(saved[1]) : null;
         const list = words[1] ? JSON.parse(words[1]) : [];
@@ -210,6 +217,9 @@ export default function useGame() {
     current.current = s; revision.current = -1; setSession(s); apply(data.snapshot);
     try { await AsyncStorage.setItem(SESSION, JSON.stringify(s)); }
     catch { setError('Sessione attiva, ma non salvata sul dispositivo: non sarà ripristinata.'); }
+    // Salva il nickname dopo il join/create riuscito
+    try { await SessionManager.saveNickname(nickname); }
+    catch { setError('Nickname non salvato localmente.'); }
     return true;
   });
   const action = (name, body) => run(async () => {

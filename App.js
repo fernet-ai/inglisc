@@ -2,12 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, KeyboardAvoidingView, Linking, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAudioPlayer } from 'expo-audio';
 import * as Clipboard from 'expo-clipboard';
 import useGame from './services/useGame';
+import { usePlayerNickname } from './services/usePlayerNickname';
+import { SessionManager } from './services/SessionManager';
 import { api } from './services/LobbyService';
 import { attachSoundPlayer, playUiSound, setSoundEnabled as setSoundEffectsEnabled } from './services/soundEffects';
 import { applyBackendSuggestion, applyDictionaryTranslations, findDictionarySynonyms } from './services/wordSuggestions';
@@ -18,6 +21,7 @@ import MiniGameScreen from './screens/MiniGameScreen';
 
 const LIGHT = { ink: '#202340', muted: '#626681', purple: '#5844C5', primary: '#5844C5', onPrimary: '#FFFFFF', pale: '#EDE9FF', cream: '#F8F6F0', yellow: '#FFDF78', heroAccent: '#FFDF78', green: '#D6F2DE', dictionaryFound: '#EAF6EC', dictionaryFoundBorder: '#C2DEC7', dictionaryMissing: '#FFF7DB', dictionaryMissingBorder: '#E6D58A', coral: '#FFE4DD', coffee: '#D8B18C', coffeeInk: '#38291F', white: '#FFFFFF', border: '#DFDDE8', field: '#FAF9FC', edge: '#EEECF2', divider: '#F0EFF4', subtle: '#F1F0F5', discarded: '#F2F1F3', errorInk: '#7B2D23', placeholder: '#85879A', success: '#39845B', successBorder: '#B6DFBF', heroTag: '#DAD3FF', heroText: '#F0EDFF', hint: '#FFF0D8', hintBorder: '#D99538', hintLetter: '#F3D19A', hintText: '#76501C', hintLabel: '#8C5A16', gift: '#FFF8E9', giftBorder: '#E8D8B7', giftIcon: '#F5E9CE' };
 const DARK = { ink: '#F4F2FA', muted: '#B9BCD0', purple: '#B9AAFF', primary: '#7060D8', onPrimary: '#FFFFFF', pale: '#302B49', cream: '#171720', yellow: '#2D6664', heroAccent: '#BFE6D8', green: '#203C2D', dictionaryFound: '#24382C', dictionaryFoundBorder: '#3D6248', dictionaryMissing: '#3D3824', dictionaryMissingBorder: '#66582E', coral: '#482A28', coffee: '#D8B18C', coffeeInk: '#38291F', white: '#23232E', border: '#454554', field: '#2D2D39', edge: '#353541', divider: '#393945', subtle: '#33333F', discarded: '#30303A', errorInk: '#FFB7A9', placeholder: '#A8A9B8', success: '#77D69A', successBorder: '#3D6248', heroTag: '#E1DBFF', heroText: '#F5F2FF', hint: '#493923', hintBorder: '#D99538', hintLetter: '#6A4B27', hintText: '#F6D6A2', hintLabel: '#F6C779', gift: '#3D3824', giftBorder: '#66582E', giftIcon: '#51472D' };
+const APP_VERSION = Constants.expoConfig?.version || '0.0.0';
 let C = LIGHT;
 let s;
 const normalizeDictionaryText = value => String(value || '').normalize('NFKC').trim().toLowerCase();
@@ -123,6 +127,20 @@ function Home({ game, open, onCoffeeThanks }) {
   const [roundCount, setRoundCount] = useState(3);
   const [expandedLobby, setExpandedLobby] = useState(null);
   const [contactOpen, setContactOpen] = useState(false);
+  
+  // Carica il nickname salvato al primo render
+  useEffect(() => {
+    const loadSavedNickname = async () => {
+      try {
+        const saved = await SessionManager.loadNickname();
+        if (saved) setNickname(saved);
+      } catch (error) {
+        console.error('Errore caricamento nickname in Home:', error);
+      }
+    };
+    loadSavedNickname();
+  }, []);
+  
   const offerCoffee = () => {
     const name = nickname.normalize('NFKC').trim();
     onCoffeeThanks(name ? `Grazie ${name}! ❤️` : 'Grazie! ❤️');
@@ -158,7 +176,10 @@ function Home({ game, open, onCoffeeThanks }) {
       <View style={s.quickRow}><Pressable accessibilityRole="button" onPress={() => { void playUiSound('tap'); open('rules'); }} style={[s.quick, s.quickSurface]}><Text style={s.quickIcon}>✦</Text><Text style={s.quickTitle}>Come si gioca</Text><Text style={s.quickSub}>Le regole, semplici semplici →</Text></Pressable><Pressable accessibilityRole="button" onPress={() => { void playUiSound('tap'); open('memo'); }} style={[s.quick, s.quickSurface, { backgroundColor: C.green }]}><Text style={s.quickIcon}>✏️</Text><Text style={s.quickTitle}>Memo parole</Text><Text style={s.quickSub}>La tua collezione →</Text></Pressable></View>
       <View style={s.quickRow}><Pressable accessibilityRole="button" accessibilityLabel="Scrivimi: segnala un bug, suggerimenti o proposte" onPress={() => { void playUiSound('tap'); setContactOpen(true); }} style={[s.quick, s.quickSurface, { backgroundColor: C.coral }]}><MaterialCommunityIcons name="message-text-outline" size={25} color={C.errorInk} /><Text style={s.quickTitle}>Scrivimi</Text><Text style={s.quickSub}>Segnala un bug, suggerimenti, proposte →</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`Offrimi un caffè, ${game.coffeeCount} caffè offerti`} onPress={() => { void playUiSound('tap'); offerCoffee(); }} style={[s.quick, s.quickSurface, { backgroundColor: C.coffee }]}><Text style={[s.quickIcon, { color: C.coffeeInk }]}>☕</Text><Text style={[s.quickTitle, { color: C.coffeeInk }]}>Offrimi un caffè</Text><Text style={[s.quickSub, { color: C.coffeeInk }]}><Text style={{ fontWeight: '900' }}>{game.coffeeCount}</Text> caffè offerti</Text></Pressable></View>
     </View>
-    <Text style={[s.footnote, s.footerSpacing]}>Made with ❤️ by Fernet</Text>
+    <View style={s.footerSpacing}>
+      <Text style={s.footnote}>Made with ❤️ by Fernet</Text>
+      <Text accessibilityLabel={`Versione ${APP_VERSION}`} style={s.versionLabel}>v{APP_VERSION}</Text>
+    </View>
   </View>;
 }
 
@@ -315,6 +336,7 @@ function Flashcards({ words, onOpenMemo }) {
     setFinished(false);
     setFlipped(false);
     flipProgress.setValue(0);
+    swipeX.setValue(0);
   };
 
   if (!words.length) return <View style={s.flashcardsPage}><Heading eyebrow="ALLENAMENTO" title="Flashcards" subtitle="Le parole salvate diventano il tuo mazzo personale." /><Card><View style={s.flashcardsEmptyIcon}><MaterialCommunityIcons name="cards-outline" size={30} color={C.purple} /></View><Text style={s.sectionTitle}>Il mazzo è ancora vuoto</Text><Text style={s.body}>Salva una parola dal Memo dopo una manche e la ritroverai qui, pronta da ripassare.</Text><Button title="Vai al Memo parole" icon="bookmark-outline" onPress={onOpenMemo} /></Card></View>;
@@ -674,6 +696,7 @@ function Game({ game, theme }) {
 
 function AppContent({ onCoffeeThanks }) {
   const game = useGame();
+  const { nickname: savedNickname } = usePlayerNickname();
   const { width: windowWidth } = useWindowDimensions();
   const compactHeader = windowWidth < 430;
   const audioPlayer = useAudioPlayer(null);
@@ -721,6 +744,12 @@ function AppContent({ onCoffeeThanks }) {
         <View style={s.brandMark}><Text style={s.brandMarkText}><Text style={{ color: C.heroAccent }}>i</Text><Text style={{ color: C.onPrimary }}>.</Text></Text></View>
         {!compactHeader && <Text style={s.brandText}>InGliSc<Text style={{ color: C.purple }}>!</Text></Text>}
       </Pressable>
+      {activePage === 'game' && savedNickname ? (
+        <View style={s.nicknameDisplay}>
+          <MaterialCommunityIcons name="account-circle" size={20} color={C.white} />
+          <Text style={s.nicknameText}>{savedNickname}</Text>
+        </View>
+      ) : null}
       <View style={[s.navRight, compactHeader && s.navRightCompact]}>
         <View accessibilityLabel={`${game.activeUsers} utenti attivi`} style={[s.activeBadge, compactHeader && s.activeBadgeCompact]}><View style={s.onlineDot} /><Text style={s.activeText}>{game.activeUsers}</Text></View>
         <Pressable accessibilityRole="switch" accessibilityLabel={soundEnabled ? 'Disattiva suoni' : 'Attiva suoni'} accessibilityState={{ checked: soundEnabled }} onPress={() => { const next = !soundEnabled; setSoundEnabled(next); setSoundEffectsEnabled(next); if (next) void playUiSound('tap'); }} style={[s.navButton, compactHeader && s.navButtonCompact]}><MaterialCommunityIcons name={soundEnabled ? 'volume-high' : 'volume-off'} size={21} color={C.purple} /></Pressable>
@@ -753,6 +782,7 @@ export default function App() {
 
 function buildStyles() {
   return StyleSheet.create({
+    versionLabel: { color: C.muted, fontSize: 10, lineHeight: 14, textAlign: 'center', opacity: 0.75 },
     flashcardsPage: { gap: 18 },
     flashcardsProgressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     flashcardsProgressText: { color: C.ink, fontSize: 15, fontWeight: '900' },
@@ -797,7 +827,7 @@ function buildStyles() {
     contactBackdrop: { flex: 1, backgroundColor: 'rgba(20, 19, 35, 0.6)' }, contactScroll: { flexGrow: 1, justifyContent: 'center', padding: 20 }, contactPanel: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: C.white, borderRadius: 22, padding: 24, gap: 18, borderWidth: 1, borderColor: C.edge }, contactTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, contactIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: C.coral, alignItems: 'center', justifyContent: 'center' }, contactClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, contactHeading: { gap: 7 }, contactTitle: { color: C.ink, fontSize: 26, lineHeight: 32, fontWeight: '900' }, contactField: { gap: 8 }, contactInput: { minHeight: 150, paddingTop: 14 }, contactCount: { color: C.muted, fontSize: 12, textAlign: 'right' }, contactError: { color: C.errorInk, fontSize: 13, lineHeight: 19, fontWeight: '700' },
     coffeeToast: { position: 'absolute', bottom: 24, left: 16, right: 16, alignSelf: 'center', maxWidth: 480, minHeight: 54, borderRadius: 16, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 12, elevation: 10, shadowColor: '#000000', shadowOpacity: .2, shadowOffset: { width: 0, height: 4 }, shadowRadius: 12, zIndex: 100 }, coffeeToastText: { color: C.white, fontSize: 15, fontWeight: '800', textAlign: 'center' },
     safe: { flex: 1, backgroundColor: C.cream }, wakeBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.12)', alignItems: 'center', justifyContent: 'center' }, wakeSpinner: { width: 68, height: 68, borderRadius: 18, backgroundColor: C.white, borderWidth: 1, borderColor: C.edge, alignItems: 'center', justifyContent: 'center' }, container: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
-    nav: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, brand: { flexDirection: 'row', alignItems: 'center', gap: 9 }, brandMark: { width: 36, height: 36, borderRadius: 12, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }, brandMarkText: { color: C.heroAccent, fontSize: 24, fontWeight: '900' }, brandText: { fontSize: 22, fontWeight: '900', color: C.ink, letterSpacing: -1 }, navRight: { flexDirection: 'row', gap: 4, alignItems: 'center' }, navRightCompact: { gap: 0 }, navButton: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 8 }, navButtonCompact: { minWidth: 40, paddingHorizontal: 4 }, navText: { color: C.purple, fontWeight: '700' }, activeBadge: { height: 32, minWidth: 48, borderRadius: 16, backgroundColor: C.pale, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 9 }, activeBadgeCompact: { height: 30, minWidth: 42, paddingHorizontal: 7 }, onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.success }, activeText: { color: C.ink, fontSize: 13, fontWeight: '900' },
+    nav: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, brand: { flexDirection: 'row', alignItems: 'center', gap: 9 }, brandMark: { width: 36, height: 36, borderRadius: 12, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }, brandMarkText: { color: C.heroAccent, fontSize: 24, fontWeight: '900' }, brandText: { fontSize: 22, fontWeight: '900', color: C.ink, letterSpacing: -1 }, nicknameDisplay: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, backgroundColor: C.primary, shadowColor: '#292543', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 6, elevation: 2 }, nicknameText: { color: C.white, fontSize: 15, fontWeight: '900' }, navRight: { flexDirection: 'row', gap: 4, alignItems: 'center' }, navRightCompact: { gap: 0 }, navButton: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 8 }, navButtonCompact: { minWidth: 40, paddingHorizontal: 4 }, navText: { color: C.purple, fontWeight: '700' }, activeBadge: { height: 32, minWidth: 48, borderRadius: 16, backgroundColor: C.pale, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 9 }, activeBadgeCompact: { height: 30, minWidth: 42, paddingHorizontal: 7 }, onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.success }, activeText: { color: C.ink, fontSize: 13, fontWeight: '900' },
     homeContent: { gap: 16 }, memoPage: { gap: 16 }, attributionLink: { color: C.purple, textDecorationLine: 'underline' }, hero: { backgroundColor: C.primary, borderRadius: 8, padding: 26, gap: 14, shadowColor: '#292543', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 16, elevation: 4 }, heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, heroTag: { color: C.heroTag, fontSize: 11, letterSpacing: 1.8, fontWeight: '900' }, heroSpark: { color: C.heroAccent, fontSize: 30 }, heroTitle: { color: 'white', fontSize: 36, lineHeight: 43, fontWeight: '900', letterSpacing: 0 }, heroText: { color: C.heroText, fontSize: 16, lineHeight: 24 }, heroPill: { alignSelf: 'flex-start', backgroundColor: C.yellow, borderRadius: 30, flexDirection: 'row', gap: 7, alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 }, heroPillText: { color: C.ink, fontSize: 10, fontWeight: '900', letterSpacing: .5 },
     card: { backgroundColor: C.white, borderRadius: 8, padding: 22, gap: 14, borderWidth: 1, borderColor: C.edge, shadowColor: '#292543', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.07, shadowRadius: 14, elevation: 2 }, heading: { gap: 7 }, eyebrow: { color: C.purple, fontSize: 11, fontWeight: '900', letterSpacing: 1.5 }, title: { color: C.ink, fontWeight: '900', fontSize: 27, lineHeight: 33, letterSpacing: 0 }, subtitle: { color: C.muted, fontSize: 15, lineHeight: 22 }, body: { color: C.muted, fontSize: 15, lineHeight: 22 }, sectionTitle: { color: C.ink, fontSize: 18, fontWeight: '800' },
     button: { minHeight: 50, borderRadius: 14, backgroundColor: C.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 8 }, buttonSecondary: { backgroundColor: C.pale }, buttonLight: { backgroundColor: 'transparent' }, buttonText: { color: 'white', fontWeight: '800', textAlign: 'center', fontSize: 15 }, buttonAlt: { color: C.purple }, disabled: { opacity: .43 }, pressed: { opacity: .75 },
