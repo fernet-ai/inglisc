@@ -49,8 +49,8 @@ export default function useGame() {
     revision.current = -1;
     setSession(null); setSnapshot(null); setSecret(null); setUncertain(false); setError(message);
     try { await AsyncStorage.multiRemove([SESSION, SECRET]); } catch { setError('Impossibile aggiornare la memoria locale.'); }
-    // Cancella anche il nickname salvato al logout
-    try { await SessionManager.clearSession(); } catch { setError('Impossibile cancellare la sessione dal dispositivo.'); }
+    // NON cancellare il nickname - rimane salvato per il prossimo accesso
+    // Le parole salvate rimangono intatte (MEMO non è mai toccato)
   }, []);
   useEffect(() => {
     let live = true;
@@ -207,6 +207,7 @@ export default function useGame() {
   }, [apply, lost]);
 
   const enter = (code, nickname, roundCount = 3) => run(async () => {
+    console.log('📝 Tentativo di enter con nickname:', nickname);
     const normalizedCode = typeof code === 'string' ? code.trim().toUpperCase() : '';
     if (code && !/^[A-Z0-9]{6}$/i.test(normalizedCode)) {
       throw Object.assign(new Error('Il codice lobby deve essere di 6 caratteri: lettere e numeri senza spazi.'), { code: 'INVALID_INPUT' });
@@ -218,8 +219,14 @@ export default function useGame() {
     try { await AsyncStorage.setItem(SESSION, JSON.stringify(s)); }
     catch { setError('Sessione attiva, ma non salvata sul dispositivo: non sarà ripristinata.'); }
     // Salva il nickname dopo il join/create riuscito
-    try { await SessionManager.saveNickname(nickname); }
-    catch { setError('Nickname non salvato localmente.'); }
+    try { 
+      await SessionManager.saveNickname(nickname);
+      console.log('✅ Nickname salvato con successo:', nickname);
+    }
+    catch (err) { 
+      console.error('❌ Errore salvataggio nickname:', err);
+      setError('Nickname non salvato localmente.'); 
+    }
     return true;
   });
   const action = (name, body) => run(async () => {
