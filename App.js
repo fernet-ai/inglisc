@@ -157,7 +157,7 @@ function Home({ game, open, onCoffeeThanks }) {
       <View style={[s.heroPill, compact && s.heroPillCompact]}><MaterialCommunityIcons name="account-group-outline" size={17} color={C.ink} /><Text style={[s.heroPillText, compact && s.heroPillTextCompact]}>3 GIOCATORI  ·  3, 6, 9 O 12 MANCHE</Text></View>
     </LinearGradient>
     <Card><Heading eyebrow="SI COMINCIA" title="Entra in gioco" subtitle="Scegli un nickname e completa la squadra con amici o bot." />
-      <Input ref={nicknameInput} label="Il tuo nickname" placeholder="Come ti chiami?" value={nickname} onChangeText={setNickname} maxLength={30} autoCapitalize="words" />
+      <Input ref={nicknameInput} label="Il tuo nickname" placeholder="Come ti chiami?" value={nickname} onChangeText={setNickname} maxLength={30} autoCapitalize="words" editable={!savedNickname} />
       <Input label="Codice lobby" placeholder="Es. ABC234" value={code} onChangeText={v => setCode(v.toUpperCase())} maxLength={6} autoCapitalize="characters" />
       <View style={s.lobbyList}><Text style={s.sectionTitle}>Lobby attive</Text>{game.openLobbies.length === 0 ? <Text style={s.helper}>Nessuna lobby attiva.</Text> : game.openLobbies.map(lobby => {
         const expanded = expandedLobby === lobby.code;
@@ -796,31 +796,28 @@ function AppContent({ onCoffeeThanks }) {
                   placeholder="Scegli un nickname..." 
                   placeholderTextColor={C.placeholder}
                   value={editingNickname} 
-                  onChangeText={savedNickname ? undefined : setEditingNickname}
-                  editable={!savedNickname}
+                  onChangeText={setEditingNickname}
                   maxLength={30} 
                   autoCapitalize="words"
                   accessibilityLabel="Nickname"
-                  style={[s.nicknameModalInput, savedNickname && s.nicknameModalInputDisabled]}
+                  style={s.nicknameModalInput}
                 />
                 <Text style={s.nicknameModalCharCount}>{editingNickname.length}/30</Text>
               </View>
 
               <View style={s.nicknameModalButtonGroup}>
-                {!savedNickname && (
-                  <Button 
-                    title="Salva" 
-                    icon="check-circle-outline" 
-                    disabled={!editingNickname.trim()} 
-                    onPress={async () => { 
-                      const normalized = editingNickname.trim(); 
-                      if (normalized) { 
-                        await SessionManager.saveNickname(normalized); 
-                        setNicknameModalOpen(false); 
-                      } 
-                    }} 
-                  />
-                )}
+                <Button 
+                  title="Salva" 
+                  icon="check-circle-outline" 
+                  disabled={!editingNickname.trim() || editingNickname === savedNickname} 
+                  onPress={async () => { 
+                    const normalized = editingNickname.trim(); 
+                    if (normalized && normalized !== savedNickname) { 
+                      await SessionManager.saveNickname(normalized); 
+                      setNicknameModalOpen(false); 
+                    } 
+                  }} 
+                />
                 <Button 
                   kind="secondary" 
                   title="Cancella Dati" 
