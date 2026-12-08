@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, BackHandler, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, BackHandler, KeyboardAvoidingView, Linking, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
@@ -16,8 +16,8 @@ import { formatOption } from './services/formatOption';
 import { shuffleWords } from './services/flashcards';
 import MiniGameScreen from './screens/MiniGameScreen';
 
-const LIGHT = { ink: '#202340', muted: '#626681', purple: '#5844C5', primary: '#5844C5', pale: '#EDE9FF', cream: '#F8F6F0', yellow: '#FFDF78', heroAccent: '#FFDF78', green: '#D6F2DE', dictionaryFound: '#EAF6EC', dictionaryFoundBorder: '#C2DEC7', dictionaryMissing: '#FFF7DB', dictionaryMissingBorder: '#E6D58A', coral: '#FFE4DD', coffee: '#D8B18C', coffeeInk: '#38291F', white: '#FFFFFF', border: '#DFDDE8', field: '#FAF9FC', edge: '#EEECF2', divider: '#F0EFF4', subtle: '#F1F0F5', discarded: '#F2F1F3', errorInk: '#7B2D23', placeholder: '#85879A', success: '#39845B', heroTag: '#DAD3FF', heroText: '#F0EDFF' };
-const DARK = { ink: '#F4F2FA', muted: '#B9BCD0', purple: '#B9AAFF', primary: '#7060D8', pale: '#302B49', cream: '#171720', yellow: '#2D6664', heroAccent: '#BFE6D8', green: '#203C2D', dictionaryFound: '#24382C', dictionaryFoundBorder: '#3D6248', dictionaryMissing: '#3D3824', dictionaryMissingBorder: '#66582E', coral: '#482A28', coffee: '#D8B18C', coffeeInk: '#38291F', white: '#23232E', border: '#454554', field: '#2D2D39', edge: '#353541', divider: '#393945', subtle: '#33333F', discarded: '#30303A', errorInk: '#FFB7A9', placeholder: '#A8A9B8', success: '#77D69A', heroTag: '#E1DBFF', heroText: '#F5F2FF' };
+const LIGHT = { ink: '#202340', muted: '#626681', purple: '#5844C5', primary: '#5844C5', onPrimary: '#FFFFFF', pale: '#EDE9FF', cream: '#F8F6F0', yellow: '#FFDF78', heroAccent: '#FFDF78', green: '#D6F2DE', dictionaryFound: '#EAF6EC', dictionaryFoundBorder: '#C2DEC7', dictionaryMissing: '#FFF7DB', dictionaryMissingBorder: '#E6D58A', coral: '#FFE4DD', coffee: '#D8B18C', coffeeInk: '#38291F', white: '#FFFFFF', border: '#DFDDE8', field: '#FAF9FC', edge: '#EEECF2', divider: '#F0EFF4', subtle: '#F1F0F5', discarded: '#F2F1F3', errorInk: '#7B2D23', placeholder: '#85879A', success: '#39845B', successBorder: '#B6DFBF', heroTag: '#DAD3FF', heroText: '#F0EDFF', hint: '#FFF0D8', hintBorder: '#D99538', hintLetter: '#F3D19A', hintText: '#76501C', hintLabel: '#8C5A16', gift: '#FFF8E9', giftBorder: '#E8D8B7', giftIcon: '#F5E9CE' };
+const DARK = { ink: '#F4F2FA', muted: '#B9BCD0', purple: '#B9AAFF', primary: '#7060D8', onPrimary: '#FFFFFF', pale: '#302B49', cream: '#171720', yellow: '#2D6664', heroAccent: '#BFE6D8', green: '#203C2D', dictionaryFound: '#24382C', dictionaryFoundBorder: '#3D6248', dictionaryMissing: '#3D3824', dictionaryMissingBorder: '#66582E', coral: '#482A28', coffee: '#D8B18C', coffeeInk: '#38291F', white: '#23232E', border: '#454554', field: '#2D2D39', edge: '#353541', divider: '#393945', subtle: '#33333F', discarded: '#30303A', errorInk: '#FFB7A9', placeholder: '#A8A9B8', success: '#77D69A', successBorder: '#3D6248', heroTag: '#E1DBFF', heroText: '#F5F2FF', hint: '#493923', hintBorder: '#D99538', hintLetter: '#6A4B27', hintText: '#F6D6A2', hintLabel: '#F6C779', gift: '#3D3824', giftBorder: '#66582E', giftIcon: '#51472D' };
 let C = LIGHT;
 let s;
 const normalizeDictionaryText = value => String(value || '').normalize('NFKC').trim().toLowerCase();
@@ -27,7 +27,7 @@ function Button({ title, onPress, disabled, onDisabledPress, kind = 'primary', i
   const pressIn = () => Animated.spring(scale, { toValue: 0.97, useNativeDriver: Platform.OS !== 'web', speed: 35, bounciness: 4 }).start();
   const pressOut = () => Animated.spring(scale, { toValue: 1, useNativeDriver: Platform.OS !== 'web', speed: 28, bounciness: 6 }).start();
   return <Animated.View style={{ transform: [{ scale }] }}><Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled && !onDisabledPress }} disabled={disabled && !onDisabledPress} onPressIn={pressIn} onPressOut={pressOut} onPress={() => { if (disabled) { onDisabledPress?.(); return; } void playUiSound('tap'); onPress?.(); }} style={({ pressed }) => [s.button, kind === 'secondary' && s.buttonSecondary, kind === 'light' && s.buttonLight, disabled && s.disabled, pressed && s.pressed]}>
-    {icon && <MaterialCommunityIcons name={icon} size={20} color={kind === 'primary' ? C.white : C.purple} />}
+    {icon && <MaterialCommunityIcons name={icon} size={20} color={kind === 'primary' ? C.onPrimary : C.purple} />}
     <Text style={[s.buttonText, kind !== 'primary' && s.buttonAlt]}>{title}</Text>
   </Pressable></Animated.View>;
 }
@@ -36,10 +36,10 @@ function ScreenEntrance({ children }) {
   useEffect(() => { Animated.spring(progress, { toValue: 1, useNativeDriver: Platform.OS !== 'web', speed: 18, bounciness: 3 }).start(); }, [progress]);
   return <Animated.View style={{ opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>{children}</Animated.View>;
 }
-function Card({ children, style }) { return <View style={[s.card, style]}>{children}</View>; }
+function Card({ children, style }) { const { width } = useWindowDimensions(); return <View style={[s.card, width < 380 && s.cardCompact, style]}>{children}</View>; }
 function Label({ children }) { return <Text style={s.label}>{children}</Text>; }
 function Input({ label, inputStyle, ...props }) { return <View style={s.inputWrap}><Label>{label}</Label><TextInput placeholderTextColor={C.placeholder} {...props} accessibilityLabel={label} style={[s.input, props.editable === false && s.inputLocked, inputStyle]} /></View>; }
-function Heading({ eyebrow, title, subtitle }) { return <View style={s.heading}>{eyebrow && <Text style={s.eyebrow}>{eyebrow}</Text>}<Text accessibilityRole="header" style={s.title}>{title}</Text>{subtitle && <Text style={s.subtitle}>{subtitle}</Text>}</View>; }
+function Heading({ eyebrow, title, subtitle }) { const { width } = useWindowDimensions(); return <View style={s.heading}>{eyebrow && <Text style={s.eyebrow}>{eyebrow}</Text>}<Text accessibilityRole="header" style={[s.title, width < 380 && s.titleCompact]}>{title}</Text>{subtitle && <Text style={s.subtitle}>{subtitle}</Text>}</View>; }
 function Notice({ children, color = C.pale }) { return <View accessibilityLiveRegion="polite" style={[s.notice, { backgroundColor: color }]}><Text style={s.noticeText}>{children}</Text></View>; }
 const RARITY_LEVELS = [
   { value: 'facile', label: 'Comune' },
@@ -115,6 +115,8 @@ function ContactModal({ visible, onClose }) {
 }
 
 function Home({ game, open, onCoffeeThanks }) {
+  const { width } = useWindowDimensions();
+  const compact = width < 380;
   const nicknameInput = useRef(null);
   const [nickname, setNickname] = useState('');
   const [code, setCode] = useState('');
@@ -130,7 +132,12 @@ function Home({ game, open, onCoffeeThanks }) {
   const canJoin = valid && code.trim().length === 6 && !game.busy;
   return <View style={s.homeContent}>
     <ContactModal visible={contactOpen} onClose={() => setContactOpen(false)} />
-    <LinearGradient colors={C === DARK ? ['#37305F', '#25243E'] : ['#5142A2', '#403A79']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}><View style={s.heroTop}><Text style={s.heroTag}>DHE GREITEST GHEIM</Text><Text style={s.heroSpark}>✳</Text></View><Text style={s.heroTitle}>Speak English,{'\n'}play <Text style={{ color: C.heroAccent }}>InGliSc!</Text></Text><Text style={s.heroText}>Tre giocatori, cinque parole e una sola risposta giusta. Pronti a mettervi alla prova?</Text><View style={s.heroPill}><MaterialCommunityIcons name="account-group-outline" size={17} color={C.ink} /><Text style={s.heroPillText}>3 GIOCATORI  ·  3, 6, 9 O 12 MANCHE</Text></View></LinearGradient>
+    <LinearGradient colors={C === DARK ? ['#37305F', '#25243E'] : ['#5142A2', '#403A79']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, compact && s.heroCompact]}>
+      <View style={s.heroTop}><Text style={s.heroTag}>DHE GREITEST GHEIM</Text><Text style={s.heroSpark}>✳</Text></View>
+      <Text style={[s.heroTitle, compact && s.heroTitleCompact]}>Speak English,{"\n"}play <Text style={{ color: C.heroAccent }}>InGliSc!</Text></Text>
+      <Text style={s.heroText}>Tre giocatori, cinque parole e una sola risposta giusta. Pronti a mettervi alla prova?</Text>
+      <View style={[s.heroPill, compact && s.heroPillCompact]}><MaterialCommunityIcons name="account-group-outline" size={17} color={C.ink} /><Text style={[s.heroPillText, compact && s.heroPillTextCompact]}>3 GIOCATORI  ·  3, 6, 9 O 12 MANCHE</Text></View>
+    </LinearGradient>
     <Card><Heading eyebrow="SI COMINCIA" title="Entra in gioco" subtitle="Scegli un nickname e completa la squadra con amici o bot." />
       <Input ref={nicknameInput} label="Il tuo nickname" placeholder="Come ti chiami?" value={nickname} onChangeText={setNickname} maxLength={30} autoCapitalize="words" />
       <Input label="Codice lobby" placeholder="Es. ABC234" value={code} onChangeText={v => setCode(v.toUpperCase())} maxLength={6} autoCapitalize="characters" />
@@ -173,7 +180,7 @@ function Rules() { return <View style={s.rulesPage}><Heading eyebrow="LE REGOLE"
     <Card><Text style={s.sectionTitle}>Per chi aspetta il paroliere</Text><Text style={s.body}>Quando non sei il paroliere, puoi allenarti con carte di traduzione mentre aspetti: ogni risposta giusta vale +1, ogni errore −2. Raggiungi 20 punti in 60 secondi per ottenere un aiuto nella scelta finale. Le parole incontrate si possono salvare nel Memo.</Text></Card>
   </View>
 </View>; }
-function Memo({ game, onStart }) { return <View style={s.memoPage}><Heading eyebrow="LA TUA COLLEZIONE" title="Memo parole" subtitle="Le parole salvate dai risultati restano solo su questo dispositivo." /><Pressable accessibilityRole="button" accessibilityLabel={`Apri flashcards, ${game.memo.length} ${game.memo.length === 1 ? 'parola' : 'parole'} disponibili`} onPress={onStart} style={({ pressed }) => [s.flashcardsButton, pressed && s.pressed]}><View style={s.flashcardsIconWrap}><MaterialCommunityIcons name="cards-outline" size={26} color={C.white} /></View><View style={s.flashcardsCopy}><Text style={s.flashcardsTitle}>Flashcards</Text><Text style={s.flashcardsSubtitle}>{game.memo.length ? `Ripassa le tue parole salvate · ${game.memo.length} disponibili` : 'Allenati nel memorizzare le parole salvate'}</Text></View><MaterialCommunityIcons name="arrow-right" size={22} color={C.purple} /></Pressable>{game.memo.length === 0 ? <Card><Text style={s.sectionTitle}>Ancora tutto da scrivere ✨</Text><Text style={s.body}>Alla fine di una manche puoi salvare la parola e la sua traduzione qui.</Text></Card> : game.memo.map((w, i) => <Card key={`${w.prompt}-${w.text}-${i}`}><View style={s.rowBetween}><View style={{ flex: 1 }}><Text style={s.word}>{w.prompt}</Text><Text style={s.body}>{w.text}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`Elimina ${w.prompt} dal memo`} onPress={() => game.removeWord(i)} style={s.iconButton}><MaterialCommunityIcons name="trash-can-outline" size={24} color={C.purple} /></Pressable></View></Card>)}</View>; }
+function Memo({ game, onStart }) { return <View style={s.memoPage}><Heading eyebrow="LA TUA COLLEZIONE" title="Memo parole" subtitle="Le parole salvate dai risultati restano solo su questo dispositivo." /><Pressable accessibilityRole="button" accessibilityLabel={`Apri flashcards, ${game.memo.length} ${game.memo.length === 1 ? 'parola' : 'parole'} disponibili`} onPress={onStart} style={({ pressed }) => [s.flashcardsButton, pressed && s.pressed]}><View style={s.flashcardsIconWrap}><MaterialCommunityIcons name="cards-outline" size={26} color={C.onPrimary} /></View><View style={s.flashcardsCopy}><Text style={s.flashcardsTitle}>Flashcards</Text><Text style={s.flashcardsSubtitle}>{game.memo.length ? `Ripassa le tue parole salvate · ${game.memo.length} disponibili` : 'Allenati nel memorizzare le parole salvate'}</Text></View><MaterialCommunityIcons name="arrow-right" size={22} color={C.purple} /></Pressable>{game.memo.length === 0 ? <Card><Text style={s.sectionTitle}>Ancora tutto da scrivere ✨</Text><Text style={s.body}>Alla fine di una manche puoi salvare la parola e la sua traduzione qui.</Text></Card> : game.memo.map((w, i) => <Card key={`${w.prompt}-${w.text}-${i}`}><View style={s.rowBetween}><View style={{ flex: 1 }}><Text style={s.word}>{w.prompt}</Text><Text style={s.body}>{w.text}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`Elimina ${w.prompt} dal memo`} onPress={() => game.removeWord(i)} style={s.iconButton}><MaterialCommunityIcons name="trash-can-outline" size={24} color={C.purple} /></Pressable></View></Card>)}</View>; }
 
 function Flashcards({ words, onOpenMemo }) {
   const [deck, setDeck] = useState(() => shuffleWords(words));
@@ -185,12 +192,53 @@ function Flashcards({ words, onOpenMemo }) {
   const [flipped, setFlipped] = useState(false);
   const [animating, setAnimating] = useState(false);
   const flipProgress = useRef(new Animated.Value(0)).current;
+  const swipeX = useRef(new Animated.Value(0)).current;
   const animationLock = useRef(false);
+  const touchGesture = useRef(null);
+  const suppressTap = useRef(false);
+  const suppressTapTimer = useRef(null);
+  const currentAnswer = useRef(null);
+  const flippedRef = useRef(flipped);
+  flippedRef.current = flipped;
+  useEffect(() => () => clearTimeout(suppressTapTimer.current), []);
   const currentWord = deck[index];
   const frontRotation = flipProgress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
   const backRotation = flipProgress.interpolate({ inputRange: [0, 1], outputRange: ['180deg', '360deg'] });
+  currentAnswer.current = answer => {
+    if (!currentWord || !flipped || animationLock.current) return;
+    animationLock.current = true;
+    setAnimating(true);
+    if (answer) setKnown(items => [...items, currentWord]);
+    else setReview(items => [...items, currentWord]);
+    Animated.timing(swipeX, { toValue: answer ? 480 : -480, duration: 220, useNativeDriver: Platform.OS !== 'web' }).start(({ finished: completed }) => {
+      animationLock.current = false;
+      if (!completed) {
+        swipeX.setValue(0);
+        setAnimating(false);
+        return;
+      }
+      if (index + 1 >= deck.length) {
+        setFinished(true);
+        void playUiSound('success');
+        return;
+      }
+      swipeX.setValue(0);
+      flipProgress.setValue(0);
+      setFlipped(false);
+      setIndex(value => value + 1);
+      setAnimating(false);
+      void playUiSound('tap');
+    });
+  };
+  const answerRef = useRef(currentAnswer.current);
+  answerRef.current = currentAnswer.current;
 
   const flip = () => {
+    if (suppressTap.current) {
+      suppressTap.current = false;
+      clearTimeout(suppressTapTimer.current);
+      return;
+    }
     if (animationLock.current || finished || !currentWord) return;
     animationLock.current = true;
     setAnimating(true);
@@ -203,20 +251,59 @@ function Flashcards({ words, onOpenMemo }) {
     void playUiSound('tap');
   };
 
-  const answer = wasKnown => {
-    if (!currentWord || !flipped || animating) return;
-    if (wasKnown) setKnown(items => [...items, currentWord]);
-    else setReview(items => [...items, currentWord]);
-    if (index + 1 >= deck.length) {
-      setFinished(true);
-      void playUiSound('success');
+  const answer = wasKnown => answerRef.current(wasKnown);
+  const suppressFollowingTap = () => {
+    suppressTap.current = true;
+    clearTimeout(suppressTapTimer.current);
+    suppressTapTimer.current = setTimeout(() => { suppressTap.current = false; }, 350);
+  };
+  const panResponder = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, { dx, dy }) => Platform.OS !== 'web' && flippedRef.current && !animationLock.current && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy),
+    onPanResponderMove: (_, { dx }) => swipeX.setValue(dx),
+    onPanResponderRelease: (_, { dx }) => {
+      if (dx > 85) answerRef.current(true);
+      else if (dx < -85) answerRef.current(false);
+      else Animated.spring(swipeX, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start();
+    },
+    onPanResponderTerminate: () => Animated.spring(swipeX, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start(),
+  })).current;
+  const handleTouchStart = event => {
+    const touches = event.nativeEvent.touches;
+    if (!flipped || touches?.length !== 1 || animationLock.current) {
+      touchGesture.current = null;
       return;
     }
-    flipProgress.setValue(0);
-    setFlipped(false);
-    setIndex(value => value + 1);
-    void playUiSound('tap');
+    touchGesture.current = { identifier: touches[0].identifier, startX: touches[0].clientX, startY: touches[0].clientY, horizontal: false };
   };
+  const handleTouchMove = event => {
+    const gesture = touchGesture.current;
+    if (!gesture) return;
+    const touch = Array.from(event.nativeEvent.touches || []).find(item => item.identifier === gesture.identifier);
+    if (!touch) return;
+    const dx = touch.clientX - gesture.startX;
+    const dy = touch.clientY - gesture.startY;
+    if (!gesture.horizontal && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) gesture.horizontal = true;
+    if (gesture.horizontal) {
+      swipeX.setValue(dx);
+      event.preventDefault();
+    }
+  };
+  const handleTouchEnd = event => {
+    const gesture = touchGesture.current;
+    touchGesture.current = null;
+    if (!gesture?.horizontal) return;
+    const touch = Array.from(event.nativeEvent.changedTouches || []).find(item => item.identifier === gesture.identifier);
+    const dx = touch ? touch.clientX - gesture.startX : 0;
+    suppressFollowingTap();
+    if (dx > 85) answerRef.current(true);
+    else if (dx < -85) answerRef.current(false);
+    else Animated.spring(swipeX, { toValue: 0, useNativeDriver: false }).start();
+  };
+  const resetTouchSwipe = () => {
+    touchGesture.current = null;
+    Animated.spring(swipeX, { toValue: 0, useNativeDriver: false }).start();
+  };
+  const swipeRotate = swipeX.interpolate({ inputRange: [-300, 0, 300], outputRange: ['-8deg', '0deg', '8deg'], extrapolate: 'clamp' });
 
   const retryReview = () => {
     if (!review.length) return;
@@ -235,21 +322,31 @@ function Flashcards({ words, onOpenMemo }) {
   if (finished) return <View style={s.flashcardsPage}><Heading eyebrow={reviewMode ? 'RIPASSO COMPLETATO' : 'SESSIONE COMPLETATA'} title={reviewMode ? 'Un altro giro fatto.' : 'Ottimo lavoro.'} subtitle={reviewMode ? 'Hai completato il ripasso delle parole selezionate.' : 'Ecco come è andato il tuo allenamento.'} /><Card style={s.flashcardsSummary}><View style={s.flashcardsSummaryIcon}><MaterialCommunityIcons name="check-decagram-outline" size={32} color={C.success} /></View><View accessibilityRole="text" accessibilityLabel={`${known.length} su ${deck.length} parole ricordate`} style={s.flashcardsScoreRow}><Text style={s.flashcardsScore}>{known.length}</Text><Text style={s.flashcardsScoreTotal}>/ {deck.length}</Text></View><Text style={s.body}> {known.length === 1 ? 'parola ricordata' : 'parole ricordate'}</Text>{review.length > 0 && <View style={s.flashcardsMissed}><Text style={s.label}>DA RIPASSARE</Text>{review.map((word, wordIndex) => <View key={`${word.prompt}-${word.text}-${wordIndex}`} style={s.flashcardsMissedRow}><Text style={s.flashcardsMissedWord}>{word.prompt}</Text><Text style={s.flashcardsMissedTranslation}>{word.text}</Text></View>)}</View>}<View style={s.flashcardsActions}>{review.length > 0 && <Button title={`Ripassa ${review.length} ${review.length === 1 ? 'parola' : 'parole'}`} icon="refresh" onPress={retryReview} />}<Button kind="secondary" title="Torna al Memo" icon="bookmark-outline" onPress={onOpenMemo} /></View></Card></View>;
 
   return <View style={s.flashcardsPage}>
-    <Heading eyebrow={reviewMode ? 'SECONDO GIRO' : 'ALLENAMENTO'} title="Flashcards" subtitle="Tocca la carta per rivelare la traduzione." />
+    <Heading eyebrow={reviewMode ? 'SECONDO GIRO' : 'ALLENAMENTO'} title="Flashcards" subtitle="Tocca per rivelare la traduzione, poi scorri a destra se la sapevi o a sinistra per ripassarla." />
     <View style={s.flashcardsProgressRow}><Text style={s.flashcardsProgressText}>{index + 1} <Text style={s.flashcardsProgressMuted}>/ {deck.length}</Text></Text><Text style={s.flashcardsProgressLabel}>{reviewMode ? 'RIPASSO' : 'IL TUO MAZZO'}</Text></View>
     <View accessibilityRole="progressbar" accessibilityLabel={`Carta ${index + 1} di ${deck.length}`} accessibilityValue={{ min: 0, max: deck.length, now: index + 1 }} style={s.flashcardsTrack}><View style={[s.flashcardsTrackFill, { width: `${((index + 1) / deck.length) * 100}%` }]} /></View>
-    <Pressable accessibilityRole="button" accessibilityLabel={flipped ? `${currentWord.prompt}, traduzione: ${currentWord.text}` : `${currentWord.prompt}, tocca per rivelare la traduzione`} accessibilityHint="Gira la carta per vedere la traduzione inglese" accessibilityState={{ expanded: flipped }} onPress={flip} style={s.flashcardStage}>
+    <Animated.View
+      {...(Platform.OS === 'web' ? {
+        onTouchStart: handleTouchStart,
+        onTouchMove: handleTouchMove,
+        onTouchEnd: handleTouchEnd,
+        onTouchCancel: resetTouchSwipe,
+      } : panResponder.panHandlers)}
+      style={[s.flashcardStage, { transform: [{ translateX: swipeX }, { rotate: swipeRotate }] }, Platform.OS === 'web' && s.flashcardTouchStage]}
+    >
+    <Pressable accessibilityRole="button" accessibilityLabel={flipped ? `${currentWord.prompt}, traduzione: ${currentWord.text}` : `${currentWord.prompt}, tocca per rivelare la traduzione`} accessibilityHint={flipped ? 'Scorri a destra se la sapevi o a sinistra per ripassarla' : 'Gira la carta per vedere la traduzione inglese'} accessibilityState={{ expanded: flipped }} onPress={flip} style={s.flashcardStageCard}>
       <Animated.View pointerEvents="none" accessibilityElementsHidden={flipped} importantForAccessibility={flipped ? 'no-hide-descendants' : 'yes'} style={[s.flashcardFace, s.flashcardFront, { transform: [{ perspective: 1000 }, { rotateY: frontRotation }] }]}>
         <View style={s.flashcardFaceTop}><View style={s.flashcardTag}><Text style={s.flashcardTagText}>ITALIANO</Text></View><MaterialCommunityIcons name="cards-outline" size={22} color={C.heroAccent} /></View>
-        <Text adjustsFontSizeToFit minimumFontScale={0.58} numberOfLines={3} style={s.flashcardWord}>{currentWord.prompt}</Text>
+        <Text adjustsFontSizeToFit minimumFontScale={0.58} numberOfLines={3} style={[s.flashcardWord, { color: C.onPrimary }]}>{currentWord.prompt}</Text>
         <View style={s.flashcardHint}><MaterialCommunityIcons name="gesture-tap" size={19} color={C.heroAccent} /><Text style={s.flashcardHintText}>Tocca per girare</Text></View>
       </Animated.View>
       <Animated.View pointerEvents="none" accessibilityElementsHidden={!flipped} importantForAccessibility={flipped ? 'yes' : 'no-hide-descendants'} style={[s.flashcardFace, s.flashcardBack, { transform: [{ perspective: 1000 }, { rotateY: backRotation }] }]}>
         <View style={s.flashcardFaceTop}><View style={s.flashcardTagBack}><Text style={s.flashcardTagBackText}>INGLESE</Text></View><MaterialCommunityIcons name="check-circle-outline" size={22} color={C.success} /></View>
         <Text adjustsFontSizeToFit minimumFontScale={0.58} numberOfLines={3} style={s.flashcardTranslation}>{currentWord.text}</Text>
-        <Text style={s.flashcardHintBack}>Come si dice in italiano?</Text>
+        <Text style={s.flashcardHintBack}>Scorri a destra: la sapevo · a sinistra: da ripassare</Text>
       </Animated.View>
     </Pressable>
+    </Animated.View>
     {flipped ? <View style={s.flashcardsChoices}><Pressable accessibilityRole="button" disabled={animating} onPress={() => answer(false)} style={({ pressed }) => [s.flashcardChoice, s.flashcardChoiceReview, pressed && s.pressed]}><MaterialCommunityIcons name="refresh" size={20} color={C.errorInk} /><Text style={[s.flashcardChoiceText, { color: C.errorInk }]}>Da ripassare</Text></Pressable><Pressable accessibilityRole="button" disabled={animating} onPress={() => answer(true)} style={({ pressed }) => [s.flashcardChoice, s.flashcardChoiceKnown, pressed && s.pressed]}><MaterialCommunityIcons name="check" size={20} color={C.ink} /><Text style={s.flashcardChoiceText}>La sapevo</Text></Pressable></View> : <Text style={s.flashcardsInstruction}>Prova a ricordarla prima di girare la carta.</Text>}
   </View>;
 }
@@ -382,7 +479,7 @@ function Choices({ game, snap }) {
   const promptRequest = master ? 'HAI CHIESTO DI TRADURRE:' : `IL PAROLIERE ${nameOf(snap, r.wordmasterId).toLocaleUpperCase()} CI CHIEDE DI TRADURRE:`;
   return <Card><Heading eyebrow={`MANCHE ${r.number} / ${snap.roundCount || snap.totalRounds || 3}`} title={title} subtitle={subtitle} /><View style={s.prompt}><Text style={s.promptLabel}>{promptRequest}</Text><Text style={s.promptText}>{r.prompt}</Text></View>
     {phase === 'initial-choices' && !master && me?.miniGameWon && <Notice color={C.green}>Vantaggio conquistato! Il tuo regalo sarà disponibile quando potrai cambiare risposta.</Notice>}
-    {canUseGift && <Pressable accessibilityRole="button" accessibilityLabel="Usa il regalo per eliminare una risposta sicuramente sbagliata" disabled={game.busy} onPress={() => game.action('use-hint', {})} style={({ pressed }) => [s.miniGameGift, pressed && s.pressed, game.busy && s.disabled]}><View style={s.miniGameGiftIcon}><MaterialCommunityIcons name="gift-outline" size={22} color={C.purple} /></View><View style={{ flex: 1 }}><Text style={s.miniGameGiftTitle}>Apri il tuo regalo</Text><Text style={s.miniGameGiftText}>Rivela una risposta sicuramente sbagliata</Text></View><MaterialCommunityIcons name="chevron-right" size={22} color={C.purple} /></Pressable>}
+    {canUseGift && <Pressable accessibilityRole="button" accessibilityLabel="Usa il regalo per eliminare una risposta sicuramente sbagliata" disabled={game.busy} onPress={() => game.action('use-hint', {})} style={({ pressed }) => [s.miniGameGift, { backgroundColor: C.gift, borderColor: C.giftBorder }, pressed && s.pressed, game.busy && s.disabled]}><View style={[s.miniGameGiftIcon, { backgroundColor: C.giftIcon }]}><MaterialCommunityIcons name="gift-outline" size={22} color={C.purple} /></View><View style={{ flex: 1, minWidth: 0 }}><Text style={s.miniGameGiftTitle}>Apri il tuo regalo</Text><Text style={s.miniGameGiftText}>Rivela una risposta sicuramente sbagliata</Text></View><MaterialCommunityIcons name="chevron-right" size={22} color={C.purple} /></Pressable>}
     {phase === 'final-choices' && !master && me?.hintUsed && hintedOptionId && <Notice color={C.yellow}>Il regalo ha rivelato una risposta sbagliata: è evidenziata in arancione e non puoi selezionarla.</Notice>}
     {r.options.map((o, i) => {
       const discarded = o.id === r.discardedOptionId;
@@ -390,7 +487,7 @@ function Choices({ game, snap }) {
       const isCorrectKnown = master && known && o.text === known;
       const locked = !canChoose || discarded || hinted || (phase === 'discard' && isCorrectKnown);
       const chosenBy = r.initialChoices.filter(c => c.optionId === o.id).map(c => nameOf(snap, c.playerId));
-      return <Pressable key={o.id} accessibilityRole="radio" accessibilityState={{ checked: selection === o.id, disabled: !!locked }} disabled={!!locked} onPress={() => { setSelected(o.id); void playUiSound('tap'); }} style={[s.option, selection === o.id && s.optionSelected, discarded && s.optionDiscarded, hinted && s.optionHinted, isCorrectKnown && s.optionCorrectKnown]}><View style={[s.optionLetter, hinted && s.optionHintedLetter]}><Text style={[s.optionLetterText, hinted && s.optionHintedText]}>{String.fromCharCode(65 + i)}</Text></View><View style={{ flex: 1 }}><Text style={[s.optionText, discarded && s.strike, hinted && s.optionHintedText]}>{formatOption(o.text)}</Text>{chosenBy.length > 0 && <Text style={[s.optionMeta, hinted && s.optionHintedText]}>Scelta iniziale: {chosenBy.join(', ')}</Text>}{discarded && <Text style={s.optionMeta}>Scartata</Text>}{hinted && <Text style={s.optionHintedLabel}>REGALO · SICURAMENTE SBAGLIATA</Text>}{isCorrectKnown && <Text style={s.optionMeta}>La tua risposta corretta</Text>}</View>{selection === o.id && <MaterialCommunityIcons name="check-circle" size={22} color={C.purple} />}</Pressable>;
+      return <Pressable key={o.id} accessibilityRole="radio" accessibilityState={{ checked: selection === o.id, disabled: !!locked }} disabled={!!locked} onPress={() => { setSelected(o.id); void playUiSound('tap'); }} style={[s.option, selection === o.id && s.optionSelected, discarded && s.optionDiscarded, hinted && { backgroundColor: C.hint, borderColor: C.hintBorder, borderWidth: 2 }, isCorrectKnown && s.optionCorrectKnown]}><View style={[s.optionLetter, hinted && { backgroundColor: C.hintLetter }]}><Text style={[s.optionLetterText, hinted && { color: C.hintText }]}>{String.fromCharCode(65 + i)}</Text></View><View style={{ flex: 1, minWidth: 0 }}><Text style={[s.optionText, discarded && s.strike, hinted && { color: C.hintText }]}>{formatOption(o.text)}</Text>{chosenBy.length > 0 && <Text style={[s.optionMeta, hinted && { color: C.hintText }]}>Scelta iniziale: {chosenBy.join(', ')}</Text>}{discarded && <Text style={s.optionMeta}>Scartata</Text>}{hinted && <Text style={[s.optionHintedLabel, { color: C.hintLabel }]}>REGALO · SICURAMENTE SBAGLIATA</Text>}{isCorrectKnown && <Text style={s.optionMeta}>La tua risposta corretta</Text>}</View>{selection === o.id && <MaterialCommunityIcons name="check-circle" size={22} color={C.purple} />}</Pressable>;
     })}
     {phase === 'discard' && master && !known && <Notice color={C.yellow}>La soluzione non è disponibile su questo dispositivo. Ricorda quale hai indicato: il server impedirà di scartarla.</Notice>}
     {phase === 'initial-choices' && !master && !done && <Button title="Invia la scelta" disabled={!selection || game.busy} onPress={() => game.action('initial-choice', { optionId: selection })} />}
@@ -407,11 +504,32 @@ function RoundResult({ game, snap }) {
   const saved = game.memo.some(w => w.prompt === r.prompt && w.text === correct);
   const myGuess = r.guesses.find(guess => guess.playerId === snap.me);
   const myFinalAnswer = myGuess ? optionOf(r, myGuess.finalOptionId) : null;
-  return <><Card><Heading eyebrow={`MANCHE ${r.number} COMPLETATA`} title="La risposta era…" subtitle="Ecco come sono andate le scelte." /><Text style={s.resultPrompt}>Parola da tradurre: {r.prompt}</Text><View style={[s.prompt, { backgroundColor: C.green }]}><Text style={s.promptLabel}>Risposta corretta</Text><Text style={s.promptText}>{formatOption(correct)} ✨</Text>{!!r.sense && <Text style={s.body}>{r.sense}</Text>}</View>{myGuess && !myGuess.correct && <View style={[s.prompt, { backgroundColor: C.coral }]}><Text style={s.promptLabel}>Tua risposta definitiva:</Text><View style={s.rowBetween}><Text style={s.promptText}>{formatOption(myFinalAnswer)}</Text><Text accessibilityLabel="Risposta sbagliata" style={s.wrongAnswerMark}>❌</Text></View></View>}
-    {r.guesses.map(g => <View key={g.playerId} style={s.resultRow}><View style={{ flex: 1 }}><View style={s.resultNameRow}><Text style={s.playerName}>{nameOf(snap, g.playerId)}</Text>{g.playerId === snap.me && <View style={s.youBadge}><Text style={s.youBadgeText}>(tu)</Text></View>}</View><Text style={s.body}>{formatOption(optionOf(r, g.initialOptionId))} → {formatOption(optionOf(r, g.finalOptionId))} · {g.changed ? 'cambiata' : 'invariata'} · {g.correct ? 'corretta' : 'errata'}</Text></View><Text style={s.points}>+{g.points}</Text></View>)}
-    <View style={s.resultRow}><View style={[s.resultNameRow, { flex: 1 }]}><Text style={s.playerName}>{nameOf(snap, r.wordmasterId)} · paroliere</Text>{r.wordmasterId === snap.me && <View style={s.youBadge}><Text style={s.youBadgeText}>(tu)</Text></View>}</View><Text style={s.points}>+{r.wordmasterPoints}</Text></View>
-    <Button kind="secondary" icon="bookmark-outline" title={saved ? 'Salvata nel memo' : 'Salva nel memo'} disabled={saved} onPress={() => game.saveWord(r)} />
-  </Card><Scoreboard snap={snap} /><Card>{snap.hostId === snap.me ? <Button title={r.number === (snap.roundCount || snap.totalRounds || 3) ? 'Mostra la classifica' : 'Prossima manche'} icon="arrow-right" disabled={game.busy} onPress={() => game.action('advance')} /> : <Notice>Il creatore farà avanzare la partita.</Notice>}</Card></>;
+  return <>
+    <Card>
+      <Heading eyebrow={`MANCHE ${r.number} COMPLETATA`} title="La risposta era…" subtitle="Ecco come sono andate le scelte." />
+      <Text style={s.resultPrompt}>Parola da tradurre: {r.prompt}</Text>
+      <View style={[s.resultAnswerCard, s.resultCorrectCard]}>
+        <View style={s.resultAnswerHeading}>
+          <View style={[s.resultAnswerIcon, s.resultCorrectIcon]}><MaterialCommunityIcons name="check" size={17} color={C.success} /></View>
+          <Text style={[s.resultAnswerLabel, { color: C.success }]}>RISPOSTA CORRETTA</Text>
+        </View>
+        <Text style={s.resultAnswerText}>{formatOption(correct)} ✨</Text>
+        {!!r.sense && <Text style={s.resultAnswerDescription}>{r.sense}</Text>}
+      </View>
+      {myGuess && !myGuess.correct && <View style={[s.resultAnswerCard, s.resultWrongCard]}>
+        <View style={s.resultAnswerHeading}>
+          <View style={[s.resultAnswerIcon, s.resultWrongIcon]}><MaterialCommunityIcons name="close" size={17} color={C.errorInk} /></View>
+          <Text style={[s.resultAnswerLabel, { color: C.errorInk }]}>LA TUA RISPOSTA</Text>
+        </View>
+        <Text style={s.resultAnswerText}>{formatOption(myFinalAnswer)}</Text>
+      </View>}
+      {r.guesses.map(g => <View key={g.playerId} style={s.resultRow}><View style={s.resultCopy}><View style={s.resultNameRow}><Text style={s.playerName}>{nameOf(snap, g.playerId)}</Text>{g.playerId === snap.me && <View style={s.youBadge}><Text style={s.youBadgeText}>(tu)</Text></View>}</View><Text style={s.body}>{formatOption(optionOf(r, g.initialOptionId))} → {formatOption(optionOf(r, g.finalOptionId))} · {g.changed ? 'cambiata' : 'invariata'} · {g.correct ? 'corretta' : 'errata'}</Text></View><Text style={s.points}>+{g.points}</Text></View>)}
+      <View style={s.resultRow}><View style={[s.resultNameRow, s.resultCopy]}><Text style={s.playerName}>{nameOf(snap, r.wordmasterId)} · paroliere</Text>{r.wordmasterId === snap.me && <View style={s.youBadge}><Text style={s.youBadgeText}>(tu)</Text></View>}</View><Text style={s.points}>+{r.wordmasterPoints}</Text></View>
+      <Button kind="secondary" icon="bookmark-outline" title={saved ? 'Salvata nel memo' : 'Salva nel memo'} disabled={saved} onPress={() => game.saveWord(r)} />
+    </Card>
+    <Scoreboard snap={snap} />
+    <Card>{snap.hostId === snap.me ? <Button title={r.number === (snap.roundCount || snap.totalRounds || 3) ? 'Mostra la classifica' : 'Prossima manche'} icon="arrow-right" disabled={game.busy} onPress={() => game.action('advance')} /> : <Notice>Il creatore farà avanzare la partita.</Notice>}</Card>
+  </>;
 }
 function Scoreboard({ snap }) { return <Card><Text style={s.sectionTitle}>Punteggi</Text>{snap.players.map(p => <View key={p.id} style={s.scoreRow}><Text style={s.playerName}>{p.nickname}{p.id === snap.me ? ' (tu)' : ''}</Text><Text style={s.score}>{p.score} pt</Text></View>)}</Card>; }
 function Waiting({ game, snap }) {
@@ -486,7 +604,7 @@ function GameResult({ game, snap }) { return <><Card><Heading eyebrow="PARTITA C
   <Card><Text style={s.sectionTitle}>Parole della partita</Text>{snap.results.map(r => <View key={r.number} style={s.resultRow}><View style={{ flex: 1 }}><Text style={s.playerName}>{r.prompt} → {formatOption(optionOf(r, r.correctOptionId))}</Text><Text style={s.helper}>Manche {r.number}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`Salva ${r.prompt} nel memo`} onPress={() => game.saveWord(r)} style={s.iconButton}><MaterialCommunityIcons name={game.memo.some(w => w.prompt === r.prompt && w.text === optionOf(r, r.correctOptionId)) ? 'bookmark-check' : 'bookmark-plus-outline'} size={24} color={C.purple} /></Pressable></View>)}</Card>
   <Card>{snap.hostId === snap.me ? <Button title="Giochiamo ancora" icon="refresh" disabled={game.busy} onPress={() => game.action('rematch')} /> : <Notice>Il creatore può iniziare una rivincita nella stessa lobby.</Notice>}</Card></>; }
 
-function Game({ game }) {
+function Game({ game, theme }) {
   const [startedMiniGameRoundId, setStartedMiniGameRoundId] = useState(null);
   const [continuedMiniGameRoundId, setContinuedMiniGameRoundId] = useState(null);
   const [skippedMiniGameRoundId, setSkippedMiniGameRoundId] = useState(null);
@@ -510,6 +628,7 @@ function Game({ game }) {
     && continuedMiniGameRoundId !== snap.round.id
     && skippedMiniGameRoundId !== snap.round.id;
   const miniGameProps = {
+    theme,
     memoWords: game.memo,
     onSaveWord: game.saveWord,
     onGameComplete: won => { if (won) game.action('mini-game-win', {}); },
@@ -583,7 +702,7 @@ function AppContent({ onCoffeeThanks }) {
   useEffect(() => { if (!game.session) setExit(false); }, [game.session]);
   const activePage = game.session && page === 'home' ? 'game' : page;
   const snapshot = game.snapshot;
-  const screenKey = `${activePage}:${activePage === 'game' ? `${snapshot?.phase || 'loading'}:${snapshot?.round?.id || ''}` : ''}`;
+  const screenKey = `${activePage}:${activePage === 'game' ? (snapshot?.round?.id || snapshot?.phase || 'loading') : ''}`;
   useEffect(() => { scrollView.current?.scrollTo({ y: 0, animated: false }); }, [activePage]);
   useEffect(() => {
     if (!snapshot) return;
@@ -599,7 +718,7 @@ function AppContent({ onCoffeeThanks }) {
   return <SafeAreaView style={s.safe}><LinearGradient pointerEvents="none" colors={darkMode ? ['#242238', '#171720', '#192626'] : ['#EEEFFC', '#F8F9F6', '#EAF3EF']} style={StyleSheet.absoluteFill} /><StatusBar style={darkMode ? 'light' : 'dark'} /><Modal transparent visible={game.serverWaking} animationType="fade" statusBarTranslucent onRequestClose={() => {}}><View style={s.wakeBackdrop}><View accessibilityRole="progressbar" accessibilityLabel="Attendo la connessione al server" style={s.wakeSpinner}><ActivityIndicator size="large" color={C.purple} /></View></View></Modal><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView ref={scrollView} keyboardShouldPersistTaps="handled" contentContainerStyle={s.container}>
     <View style={s.nav}>
       <Pressable accessibilityRole="button" accessibilityLabel={activePage === 'home' ? 'InGliSc home' : 'Indietro'} onPress={back} style={s.brand}>
-        <View style={s.brandMark}><Text style={s.brandMarkText}><Text style={{ color: C.heroAccent }}>i</Text><Text style={{ color: C.white }}>.</Text></Text></View>
+        <View style={s.brandMark}><Text style={s.brandMarkText}><Text style={{ color: C.heroAccent }}>i</Text><Text style={{ color: C.onPrimary }}>.</Text></Text></View>
         {!compactHeader && <Text style={s.brandText}>InGliSc<Text style={{ color: C.purple }}>!</Text></Text>}
       </Pressable>
       <View style={[s.navRight, compactHeader && s.navRightCompact]}>
@@ -612,7 +731,7 @@ function AppContent({ onCoffeeThanks }) {
     </View>
     {!!game.error && <View style={s.error}><Text accessibilityLiveRegion="polite" style={s.errorText}>{game.error}</Text>{game.session && <Pressable accessibilityRole="button" onPress={game.refresh}><Text style={s.errorLink}>Riprova aggiornamento</Text></Pressable>}</View>}
     {exit && game.session && <Card style={{ backgroundColor: C.coral }}><Text style={s.sectionTitle}>Vuoi uscire dalla lobby?</Text><Text style={s.body}>Durante una partita l’uscita interrompe il gioco per tutti e azzera i punteggi. Se la rete non funziona, puoi rimuovere solo la sessione locale, ma il posto rimarrà occupato fino alla scadenza.</Text><Button title="Sì, esci dalla lobby" disabled={game.busy} onPress={async () => { if (await game.action('leave')) { setExit(false); setPage('home'); } }} /><Button kind="secondary" title="Resta qui" onPress={() => setExit(false)} /><Button kind="light" title="Rimuovi solo sessione locale" onPress={() => { game.forget('Sessione locale rimossa. Il posto può rimanere occupato fino alla scadenza.'); setExit(false); setPage('home'); }} /></Card>}
-    {!game.ready || !themeReady ? <ActivityIndicator size="large" color={C.purple} /> : <ScreenEntrance key={screenKey}>{activePage === 'home' ? <Home game={game} open={setPage} onCoffeeThanks={onCoffeeThanks} /> : activePage === 'rules' ? <Rules /> : activePage === 'memo' ? <Memo game={game} onStart={() => setPage('flashcards')} /> : activePage === 'flashcards' ? <Flashcards words={game.memo} onOpenMemo={() => setPage('memo')} /> : <Game game={game} />}</ScreenEntrance>}
+    {!game.ready || !themeReady ? <ActivityIndicator size="large" color={C.purple} /> : <ScreenEntrance key={screenKey}>{activePage === 'home' ? <Home game={game} open={setPage} onCoffeeThanks={onCoffeeThanks} /> : activePage === 'rules' ? <Rules /> : activePage === 'memo' ? <Memo game={game} onStart={() => setPage('flashcards')} /> : activePage === 'flashcards' ? <Flashcards words={game.memo} onOpenMemo={() => setPage('memo')} /> : <Game game={game} theme={C} />}</ScreenEntrance>}
     <View style={{ height: 28 }} />
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
@@ -642,6 +761,8 @@ function buildStyles() {
     flashcardsTrack: { height: 7, overflow: 'hidden', borderRadius: 4, backgroundColor: C.pale },
     flashcardsTrackFill: { height: '100%', borderRadius: 4, backgroundColor: C.primary },
     flashcardStage: { width: '100%', maxWidth: 520, height: 340, alignSelf: 'center' },
+    flashcardStageCard: { flex: 1, width: '100%' },
+    flashcardTouchStage: { touchAction: 'pan-y' },
     flashcardFace: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden', borderRadius: 24, borderWidth: 1, padding: 24, justifyContent: 'space-between', backfaceVisibility: 'hidden', shadowColor: '#292543', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.15, shadowRadius: 18, elevation: 5 },
     flashcardFront: { backgroundColor: C.primary, borderColor: C.primary },
     flashcardBack: { backgroundColor: C.green, borderColor: C.dictionaryFoundBorder },
@@ -654,7 +775,7 @@ function buildStyles() {
     flashcardTranslation: { width: '100%', color: C.ink, fontSize: 40, lineHeight: 48, fontWeight: '900', textAlign: 'center' },
     flashcardHint: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7 },
     flashcardHintText: { color: C.heroText, fontSize: 13, fontWeight: '700' },
-    flashcardHintBack: { color: C.muted, fontSize: 13, fontWeight: '700', textAlign: 'center' },
+    flashcardHintBack: { color: C.muted, fontSize: 13, lineHeight: 19, fontWeight: '700', textAlign: 'center' },
     flashcardsChoices: { flexDirection: 'row', gap: 10 },
     flashcardChoice: { flex: 1, minHeight: 58, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, paddingHorizontal: 9, borderRadius: 14 },
     flashcardChoiceReview: { backgroundColor: C.coral },
@@ -685,7 +806,6 @@ function buildStyles() {
     rulesPage: { gap: 18 }, rulesList: { gap: 14 }, notice: { borderRadius: 14, padding: 14 }, noticeText: { color: C.ink, fontSize: 14, lineHeight: 21, fontWeight: '600' }, scoreHint: { backgroundColor: C.pale, borderRadius: 14, padding: 12, gap: 8, marginTop: 4 }, rulesScoreRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }, rulesScoreDescription: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9 }, rulesScoreLabel: { flexShrink: 1, color: C.ink, fontSize: 13, lineHeight: 19, fontWeight: '700' }, rulesScorePoints: { minWidth: 40, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 5, textAlign: 'center', fontSize: 14, fontWeight: '900' }, rulesScorePositive: { backgroundColor: C.green, color: C.ink }, rulesScoreNeutral: { backgroundColor: C.yellow, color: C.ink }, rulesScoreZero: { backgroundColor: C.coral, color: C.errorInk }, error: { borderRadius: 16, padding: 16, backgroundColor: C.coral, gap: 8 }, errorText: { color: C.errorInk, lineHeight: 21, fontWeight: '600' }, errorLink: { color: C.errorInk, textDecorationLine: 'underline', fontWeight: '800' },
     rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }, codeBox: { borderRadius: 18, backgroundColor: C.pale, padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }, code: { color: C.purple, fontSize: 30, fontWeight: '900', letterSpacing: 4 }, promptLabel: { color: C.purple, fontSize: 11, letterSpacing: 1, fontWeight: '900' }, count: { color: C.purple, fontWeight: '900' }, playerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderColor: C.divider, paddingTop: 12 }, avatar: { width: 44, height: 44, borderRadius: 16, backgroundColor: C.pale, justifyContent: 'center', alignItems: 'center' }, avatarText: { color: C.purple, fontSize: 19, fontWeight: '900' }, playerName: { color: C.ink, fontWeight: '800', fontSize: 15 }, helper: { color: C.muted, fontSize: 13, lineHeight: 19 }, lobbyList: { gap: 8 }, lobbyItem: { borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.field, padding: 12, gap: 9 }, lobbyItemSelected: { borderColor: C.purple, backgroundColor: C.pale }, lobbyItemUnavailable: { opacity: .8 }, lobbyItemTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }, lobbyMain: { flex: 1, gap: 4 }, lobbyCodeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }, lobbyCode: { color: C.ink, fontSize: 15, fontWeight: '900', letterSpacing: 2 }, lobbyCreator: { color: C.muted, fontSize: 12, fontWeight: '600' }, lobbyCount: { flexDirection: 'row', alignItems: 'center', gap: 3 }, lobbyParticipants: { color: C.ink, fontSize: 14, fontWeight: '900' }, lobbyStatus: { overflow: 'hidden', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, fontSize: 10, fontWeight: '800' }, lobbyStatusWaiting: { backgroundColor: C.green, color: C.ink }, lobbyStatusPlaying: { backgroundColor: C.yellow, color: C.ink }, lobbyStatusFull: { backgroundColor: C.subtle, color: C.muted }, lobbyDetails: { borderTopWidth: 1, borderColor: C.divider, paddingTop: 9, gap: 3 }, lobbyDetailsLabel: { color: C.muted, fontSize: 11, fontWeight: '800' }, lobbyDetailsNames: { color: C.ink, fontSize: 13, fontWeight: '700' }, lobbyUnavailableText: { color: C.muted, fontSize: 11, marginTop: 3 },
     setupRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' }, fakeOptionButton: { width: 42, height: 50, borderRadius: 14, borderWidth: 1, borderColor: C.edge, backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center' }, fakeOptionButtonDisabled: { opacity: .38 }, fakeOptionEmoji: { fontSize: 21 }, radio: { width: 50, height: 50, borderRadius: 14, backgroundColor: C.subtle, alignItems: 'center', justifyContent: 'center' }, radioOn: { backgroundColor: C.primary }, prompt: { backgroundColor: C.yellow, borderRadius: 18, padding: 18, gap: 5 }, promptText: { fontSize: 25, fontWeight: '900', color: C.ink }, option: { minHeight: 62, padding: 12, borderWidth: 1, borderColor: C.border, borderRadius: 15, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white }, optionSelected: { backgroundColor: C.pale, borderColor: C.purple, borderWidth: 2 }, optionCorrectKnown: { backgroundColor: C.dictionaryFound, borderColor: C.dictionaryFoundBorder, borderWidth: 2 }, optionDiscarded: { backgroundColor: C.discarded, opacity: .65 }, optionHinted: { backgroundColor: '#FFF0D8', borderColor: '#D99538', borderWidth: 2 }, optionHintedLetter: { backgroundColor: '#F3D19A' }, optionHintedText: { color: '#76501C' }, optionHintedLabel: { color: '#8C5A16', fontSize: 10, fontWeight: '900', letterSpacing: .5, marginTop: 4 }, miniGameGift: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: '#E8D8B7', backgroundColor: '#FFF8E9' }, miniGameGiftIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: '#F5E9CE', alignItems: 'center', justifyContent: 'center' }, miniGameGiftTitle: { color: C.ink, fontSize: 14, fontWeight: '900' }, miniGameGiftText: { color: C.muted, fontSize: 12, marginTop: 2 }, optionLetter: { width: 34, height: 34, borderRadius: 11, backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center' }, optionLetterText: { color: C.purple, fontWeight: '900' }, optionText: { color: C.ink, fontSize: 16, fontWeight: '800' }, optionMeta: { color: C.muted, fontSize: 12, marginTop: 3 }, strike: { textDecorationLine: 'line-through' },
-    resultPrompt: { color: C.ink, fontSize: 16, fontWeight: '800' }, wrongAnswerMark: { fontSize: 22 }, resultNameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 }, youBadge: { borderRadius: 8, backgroundColor: C.pale, paddingHorizontal: 7, paddingVertical: 3 }, youBadgeText: { color: C.purple, fontSize: 10, fontWeight: '900' },
     resultRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderColor: C.divider, paddingVertical: 10 }, points: { color: C.purple, fontSize: 21, fontWeight: '900' }, scoreRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }, score: { color: C.purple, fontWeight: '900', fontSize: 16 }, rankRow: { flexDirection: 'row', alignItems: 'center', gap: 16, borderBottomWidth: 1, borderColor: C.divider, paddingVertical: 12 }, rank: { color: C.purple, fontWeight: '900', fontSize: 23, width: 42 }, word: { fontSize: 19, fontWeight: '900', color: C.ink }, iconButton: { width: 48, height: 48, justifyContent: 'center', alignItems: 'center' },
     tieBreakTimer: { borderRadius: 16, backgroundColor: C.pale, padding: 14, gap: 9 }, tieBreakTimerLabel: { color: C.muted, fontSize: 10, fontWeight: '900', letterSpacing: 1 }, tieBreakTimerValue: { color: C.purple, fontSize: 24, fontWeight: '900' }, tieBreakTrack: { height: 7, borderRadius: 4, overflow: 'hidden', backgroundColor: C.white }, tieBreakTrackFill: { height: '100%', backgroundColor: C.primary }, tieBreakScores: { gap: 8 }, tieBreakScore: { minHeight: 52, borderRadius: 14, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: C.field, borderWidth: 1, borderColor: C.border }, tieBreakScoreMine: { borderColor: C.purple, backgroundColor: C.pale }, tieBreakScoreName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }, tieBreakScoreRank: { width: 26, height: 26, overflow: 'hidden', borderRadius: 9, backgroundColor: C.white, color: C.purple, textAlign: 'center', textAlignVertical: 'center', fontWeight: '900', paddingTop: 4 }, tieBreakScorePoints: { color: C.purple, fontSize: 20, fontWeight: '900' },
     tieBreakQuestionCard: { padding: 0, gap: 0 }, tieBreakQuestionHeader: { minHeight: 88, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 15, borderTopLeftRadius: 8, borderTopRightRadius: 8 }, tieBreakQuestionIcon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.15)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }, tieBreakQuestionEyebrow: { color: C.heroAccent, fontSize: 10, fontWeight: '900', letterSpacing: 1.5 }, tieBreakQuestionTitle: { color: '#FFFFFF', fontSize: 22, lineHeight: 27, fontWeight: '900', marginTop: 2 }, tieBreakPointBadge: { alignItems: 'center', justifyContent: 'center', minWidth: 67, borderRadius: 13, backgroundColor: C.yellow, paddingHorizontal: 9, paddingVertical: 7 }, tieBreakPointBadgeText: { color: C.ink, fontSize: 13, fontWeight: '900' }, tieBreakPointBadgeLabel: { color: C.ink, fontSize: 8, fontWeight: '900', letterSpacing: 1, marginTop: 1 }, tieBreakQuestionBody: { padding: 18, gap: 11 }, tieBreakTermCard: { minHeight: 93, justifyContent: 'center', alignItems: 'center', gap: 6, paddingHorizontal: 15, paddingVertical: 13, borderRadius: 16, backgroundColor: C.pale, borderWidth: 1, borderColor: C.edge }, tieBreakTranslationCard: { backgroundColor: C.yellow, borderColor: C.yellow }, tieBreakTermLabel: { color: C.purple, fontSize: 9, fontWeight: '900', letterSpacing: 1.3, textAlign: 'center' }, tieBreakPrompt: { color: C.ink, fontSize: 26, lineHeight: 32, fontWeight: '900', textAlign: 'center' }, tieBreakOption: { color: C.ink, fontSize: 24, lineHeight: 30, fontWeight: '900', textAlign: 'center' }, tieBreakArrow: { height: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 }, tieBreakArrowLine: { width: 28, height: 1, backgroundColor: C.border }, tieBreakArrowIcon: { width: 23, height: 23, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: C.white, borderWidth: 1, borderColor: C.border }, tieBreakQuestionPrompt: { color: C.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.3, textAlign: 'center', marginTop: 2 }, tieBreakAnswers: { flexDirection: 'row', gap: 10 }, tieBreakAnswer: { minHeight: 66, flex: 1, borderRadius: 15, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 9, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 8 }, tieBreakNo: { backgroundColor: C.coral, borderColor: C.errorInk }, tieBreakYes: { backgroundColor: C.green, borderColor: C.success }, tieBreakAnswerIconNo: { width: 31, height: 31, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: C.white }, tieBreakAnswerIconYes: { width: 31, height: 31, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: C.white }, tieBreakAnswerText: { fontSize: 11, fontWeight: '900', letterSpacing: 0.8 }, tieBreakAnswerPoints: { color: C.muted, fontSize: 10, fontWeight: '700', marginTop: 2 },
@@ -693,6 +813,29 @@ function buildStyles() {
     suggestionPanel: { gap: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.edge, backgroundColor: C.field }, rarityPicker: { gap: 7 }, rarityHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, rarityValue: { minWidth: 76, alignItems: 'center', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: C.pale }, rarityValueText: { color: C.purple, fontSize: 12, fontWeight: '900' }, raritySlider: { height: 34, justifyContent: 'center', paddingHorizontal: 12 }, rarityRail: { height: 24, justifyContent: 'center', position: 'relative' }, rarityTrack: { position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 3, backgroundColor: C.border }, rarityFill: { position: 'absolute', left: 0, height: 6, borderRadius: 3, backgroundColor: C.primary }, rarityStop: { position: 'absolute', top: 7, width: 10, height: 10, marginLeft: -5, borderWidth: 2, borderRadius: 5, borderColor: C.muted, backgroundColor: C.white }, rarityStopActive: { borderColor: C.primary, backgroundColor: C.white }, rarityThumb: { position: 'absolute', top: 0, width: 24, height: 24, marginLeft: -12, borderWidth: 3, borderRadius: 12, borderColor: C.primary, backgroundColor: C.white, elevation: 2, shadowColor: '#000000', shadowOpacity: .16, shadowOffset: { width: 0, height: 2 }, shadowRadius: 3 }, rarityLabels: { flexDirection: 'row', justifyContent: 'space-between' }, rarityLabel: { flex: 1, color: C.muted, fontSize: 11, fontWeight: '700', textAlign: 'center' }, rarityLabelActive: { color: C.primary, fontWeight: '900' }, suggestionButton: { width: '100%' },
     botDifficultyOptions: { flexDirection: 'row', gap: 5, marginTop: 6 }, botDifficultyOption: { flex: 1, minHeight: 32, borderRadius: 9, borderWidth: 1, borderColor: C.border, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }, botDifficultyOptionSelected: { backgroundColor: C.primary, borderColor: C.primary }, botDifficultyText: { color: C.ink, fontSize: 10, fontWeight: '800' }, botDifficultyTextSelected: { color: C.white },
     suggestionPanel: { gap: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: C.edge, backgroundColor: C.field }, rarityPicker: { gap: 7 }, rarityHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, rarityValue: { minWidth: 76, alignItems: 'center', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: C.pale }, rarityValueText: { color: C.purple, fontSize: 12, fontWeight: '900' }, raritySlider: { height: 34, justifyContent: 'center', paddingHorizontal: 12 }, rarityRail: { height: 24, justifyContent: 'center', position: 'relative' }, rarityTrack: { position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 3, backgroundColor: C.border }, rarityFill: { position: 'absolute', left: 0, height: 6, borderRadius: 3, backgroundColor: C.primary }, rarityStop: { position: 'absolute', top: 7, width: 10, height: 10, marginLeft: -5, borderWidth: 2, borderRadius: 5, borderColor: C.muted, backgroundColor: C.white }, rarityStopActive: { borderColor: C.primary, backgroundColor: C.white }, rarityThumb: { position: 'absolute', top: 0, width: 24, height: 24, marginLeft: -12, borderWidth: 3, borderRadius: 12, borderColor: C.primary, backgroundColor: C.white, elevation: 2, shadowColor: '#000000', shadowOpacity: .16, shadowOffset: { width: 0, height: 2 }, shadowRadius: 3 }, rarityLabels: { flexDirection: 'row', justifyContent: 'space-between' }, rarityLabel: { flex: 1, color: C.muted, fontSize: 11, fontWeight: '700', textAlign: 'center' }, rarityLabelActive: { color: C.primary, fontWeight: '900' }, suggestionButton: { width: '100%' },
+    cardCompact: { padding: 16, gap: 12, borderRadius: 18 },
+    titleCompact: { fontSize: 23, lineHeight: 28 },
+    heroCompact: { padding: 18, gap: 12, borderRadius: 18 },
+    heroTitleCompact: { fontSize: 30, lineHeight: 36 },
+    heroPillCompact: { alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: 8, flexWrap: 'wrap' },
+    heroPillTextCompact: { fontSize: 9, letterSpacing: 0 },
+    setupInputWrap: { flex: 1, minWidth: 0 },
+    optionCopy: { flex: 1, minWidth: 0 },
+    resultPrompt: { color: C.ink, fontSize: 16, fontWeight: '800' },
+    resultAnswerCard: { width: '100%', minWidth: 0, borderRadius: 18, padding: 16, gap: 7, borderWidth: 1, borderLeftWidth: 4 },
+    resultCorrectCard: { backgroundColor: C.green, borderColor: C.successBorder },
+    resultWrongCard: { backgroundColor: C.coral, borderColor: C.errorInk },
+    resultAnswerHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    resultAnswerIcon: { width: 25, height: 25, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: C.white },
+    resultCorrectIcon: { borderWidth: 1, borderColor: C.successBorder },
+    resultWrongIcon: { borderWidth: 1, borderColor: C.errorInk },
+    resultAnswerLabel: { fontSize: 10, fontWeight: '900', letterSpacing: 1.1 },
+    resultAnswerText: { flex: 1, minWidth: 0, color: C.ink, fontSize: 23, lineHeight: 29, fontWeight: '900' },
+    resultAnswerDescription: { color: C.muted, fontSize: 14, lineHeight: 20 },
+    resultNameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
+    resultCopy: { flex: 1, minWidth: 0 },
+    youBadge: { borderRadius: 8, backgroundColor: C.pale, paddingHorizontal: 7, paddingVertical: 3 },
+    youBadgeText: { color: C.purple, fontSize: 10, fontWeight: '900' },
   });
 }
 s = buildStyles();

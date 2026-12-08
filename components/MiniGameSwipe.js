@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { calculatePoints } from '../services/miniGameService';
@@ -17,9 +17,30 @@ const COLORS = {
   coralInk: '#8E3D32',
   white: '#FFFFFF',
   border: '#DFDDE8',
+  edge: '#EEECF2',
+  divider: '#F0EFF4',
+  field: '#FAF9FC',
+  accentDeep: '#403A79',
+  success: '#39845B',
+  errorInk: '#7B2D23',
+  heroAccent: '#FFDF78',
+  primary: '#5844C5',
+  onPrimary: '#FFFFFF',
+  accentDeep: '#403A79',
 };
 const SWIPE_THRESHOLD = 85;
-const { width: screenWidth } = Dimensions.get('window');
+
+const getColors = theme => ({
+  ...COLORS,
+  ...theme,
+  primary: theme.primary || theme.purple || COLORS.primary,
+  onPrimary: theme.onPrimary || COLORS.onPrimary,
+  accentDeep: theme.accentDeep || COLORS.accentDeep,
+  greenInk: theme.success || COLORS.greenInk,
+  coralInk: theme.errorInk || COLORS.coralInk,
+  edge: theme.edge || theme.border || COLORS.edge,
+  divider: theme.divider || theme.border || COLORS.divider,
+});
 
 const findTouch = (touches, identifier) => {
   if (!touches) return null;
@@ -30,6 +51,7 @@ const findTouch = (touches, identifier) => {
 };
 
 export default function MiniGameSwipe({
+  theme = COLORS,
   cards,
   onGameEnd,
   onCardAnswered,
@@ -43,6 +65,10 @@ export default function MiniGameSwipe({
   timeLimit = 60,
   targetScore = 20,
 }) {
+  const { width: screenWidth } = useWindowDimensions();
+  const compact = screenWidth < 380;
+  const colors = useMemo(() => getColors(theme), [theme]);
+  const styles = useMemo(() => createStyles(colors, compact), [colors, compact]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(timeLimit);
@@ -117,7 +143,7 @@ export default function MiniGameSwipe({
       answeringRef.current = false;
       setAnswering(false);
     });
-  }, [cards.length, currentIndex, finishGame, panX, panY, targetScore]);
+  }, [cards.length, currentIndex, finishGame, panX, panY, screenWidth, targetScore]);
 
   const answerRef = useRef(answer);
   answerRef.current = answer;
@@ -225,7 +251,7 @@ export default function MiniGameSwipe({
   if (gameEnded) {
     return (
       <View style={styles.resultWrap}>
-        <LinearGradient colors={won ? ['#5844C5', '#403A79'] : ['#FFF9F2', '#F8F6F0']} style={[styles.resultCard, !won && styles.resultCardLost]}>
+        <LinearGradient colors={won ? [colors.primary, colors.accentDeep] : [colors.cream, colors.white]} style={[styles.resultCard, !won && styles.resultCardLost]}>
           <View style={[styles.resultIcon, won ? styles.resultIconWon : styles.resultIconLost]}>
             <Text style={styles.resultIconText}>{won ? '✦' : '↻'}</Text>
           </View>
@@ -262,14 +288,14 @@ export default function MiniGameSwipe({
                     onPress={() => saveWord(word)}
                     style={({ pressed }) => [styles.saveWordButton, (isSaved || isSaving) && styles.saveWordButtonDisabled, pressed && styles.buttonPressed]}
                   >
-                    <MaterialCommunityIcons name="bookmark-outline" size={20} color={COLORS.purple} />
+                    <MaterialCommunityIcons name="bookmark-outline" size={20} color={colors.purple} />
                     <Text style={styles.saveWordText}>{isSaving ? 'Salvataggio…' : isSaved ? 'Salvata nel memo' : 'Salva nel memo'}</Text>
                   </Pressable>
                 </View>;
               })}
             </ScrollView>}
         </View>}
-        {onContinue && <Pressable accessibilityRole="button" onPress={onContinue} style={({ pressed }) => [styles.continueButton, pressed && styles.buttonPressed]}><MaterialCommunityIcons name="arrow-right" size={20} color={COLORS.white} /><Text style={styles.continueButtonText}>Continua alla manche</Text></Pressable>}
+        {onContinue && <Pressable accessibilityRole="button" onPress={onContinue} style={({ pressed }) => [styles.continueButton, pressed && styles.buttonPressed]}><MaterialCommunityIcons name="arrow-right" size={20} color={colors.white} /><Text style={styles.continueButtonText}>Continua alla manche</Text></Pressable>}
       </View>
     );
   }
@@ -304,7 +330,7 @@ export default function MiniGameSwipe({
           } : panResponder.panHandlers)}
           style={[styles.card, Platform.OS === 'web' && styles.webSwipeCard, { transform: [{ translateX: panX }, { translateY: panY }, { rotate }] }]}
         >
-          <LinearGradient colors={['#FFFFFF', '#FBFAFF']} style={styles.cardGradient}>
+          <LinearGradient colors={[colors.white, colors.field]} style={styles.cardGradient}>
             <View style={styles.cardDecorTop} />
             <View style={styles.cardKicker}><View style={styles.cardKickerDot} /><Text style={styles.cardKickerText}>ITALIANO  →  INGLESE</Text></View>
             <Text style={styles.cardQuestion}>Questa traduzione è corretta?</Text>
@@ -336,94 +362,97 @@ export default function MiniGameSwipe({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 18, paddingTop: 16, paddingBottom: 20 },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  eyebrow: { color: COLORS.purple, fontSize: 11, letterSpacing: 1.5, fontWeight: '800' },
-  promptSmall: { color: COLORS.ink, fontSize: 16, fontWeight: '700', marginTop: 4 },
-  timerBadge: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: COLORS.white, borderColor: COLORS.border, borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8 },
-  timerBadgeUrgent: { backgroundColor: COLORS.coral, borderColor: '#F0BDB1' },
-  timerDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#57A579' },
-  timerDotUrgent: { backgroundColor: '#C45A4A' },
-  timerText: { color: COLORS.ink, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  timerTextUrgent: { color: COLORS.coralInk },
-  scoreRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 7 },
-  scoreLabel: { color: COLORS.muted, fontSize: 13, fontWeight: '600' },
-  scoreText: { color: COLORS.purple, fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  scoreTarget: { color: COLORS.muted, fontSize: 13, fontWeight: '600' },
-  progressTrack: { height: 7, backgroundColor: '#E7E4EF', borderRadius: 5, overflow: 'hidden', marginBottom: 18 },
-  progressFill: { height: '100%', backgroundColor: COLORS.purple, borderRadius: 5 },
-  cardStage: { minHeight: 300, position: 'relative', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 7, paddingBottom: 8 },
-  cardShadow: { position: 'absolute', top: 12, left: 17, right: 3, bottom: 0, borderRadius: 24, backgroundColor: '#D9D4EB', transform: [{ rotate: '2deg' }] },
-  card: { width: '100%', maxWidth: 500, minHeight: 292, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: '#E8E4F0', shadowColor: '#39305F', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.12, shadowRadius: 18, elevation: 5 },
-  webSwipeCard: { touchAction: 'pan-y' },
-  cardGradient: { minHeight: 292, paddingHorizontal: 22, paddingTop: 21, paddingBottom: 17, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  cardDecorTop: { position: 'absolute', width: 180, height: 180, borderRadius: 100, backgroundColor: '#F1EEFF', top: -118, right: -56 },
-  cardKicker: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: COLORS.pale, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 20, marginBottom: 12 },
-  cardKickerDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.purple },
-  cardKickerText: { color: COLORS.purple, fontSize: 9, fontWeight: '900', letterSpacing: 1.15 },
-  cardQuestion: { color: COLORS.muted, fontSize: 13, fontWeight: '600', marginBottom: 14, textAlign: 'center' },
-  wordBlock: { alignItems: 'center', maxWidth: '100%' },
-  wordLabel: { color: '#9291A6', fontSize: 9, fontWeight: '800', letterSpacing: 1.6, marginBottom: 5 },
-  prompt: { color: COLORS.ink, fontSize: 28, lineHeight: 34, fontWeight: '900', textAlign: 'center' },
-  wordDivider: { flexDirection: 'row', alignItems: 'center', width: '72%', gap: 10, marginVertical: 13 },
-  dividerLine: { height: 1, backgroundColor: '#E9E6F0', flex: 1 },
-  dividerSpark: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFF2C8', alignItems: 'center', justifyContent: 'center' },
-  sparkText: { color: '#B38A25', fontSize: 12 },
-  translationPill: { width: '100%', maxWidth: 360, backgroundColor: '#F7F6FA', borderColor: '#EAE7F0', borderWidth: 1, borderRadius: 14, minHeight: 48, paddingVertical: 10, paddingHorizontal: 15, justifyContent: 'center', alignItems: 'center' },
-  option: { color: COLORS.ink, fontSize: 20, lineHeight: 26, fontWeight: '750', textAlign: 'center' },
-  cardBottom: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
-  cardBottomText: { color: COLORS.muted, fontSize: 10, fontWeight: '600' },
-  cardBottomDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: '#B7B4C4' },
-  feedback: { color: COLORS.muted, fontSize: 12, textAlign: 'center', fontWeight: '600', minHeight: 24, paddingTop: 5 },
-  feedbackGood: { color: COLORS.greenInk },
-  feedbackBad: { color: COLORS.coralInk },
-  actions: { flexDirection: 'row', gap: 12, marginTop: 5 },
-  answerButton: { minHeight: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 15, borderWidth: 1.5 },
-  noButton: { flex: 0.8, backgroundColor: COLORS.white, borderColor: '#E8C8C0' },
-  yesButton: { flex: 1.2, backgroundColor: COLORS.purple, borderColor: COLORS.purple },
-  buttonPressed: { opacity: 0.82, transform: [{ scale: 0.98 }] },
-  noIcon: { color: COLORS.coralInk, fontSize: 24, lineHeight: 26, fontWeight: '500' },
-  noButtonText: { color: COLORS.coralInk, fontSize: 13, fontWeight: '900', letterSpacing: 0.6 },
-  yesIcon: { color: COLORS.white, fontSize: 18, fontWeight: '800' },
-  yesButtonText: { color: COLORS.white, fontSize: 13, fontWeight: '900', letterSpacing: 0.45 },
-  resultWrap: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 14 },
-  resultCard: { minHeight: 340, borderRadius: 24, padding: 26, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
-  resultCardLost: { borderColor: '#E9E2D6', shadowColor: '#39305F', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 14, elevation: 3 },
-  resultIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  resultIconWon: { backgroundColor: 'rgba(255,255,255,0.18)' },
-  resultIconLost: { backgroundColor: '#FFF0D7' },
-  resultIconText: { fontSize: 25, color: '#B38A25', fontWeight: '800' },
-  resultEyebrow: { color: '#DED8FF', fontSize: 10, letterSpacing: 1.6, fontWeight: '900' },
-  resultTitle: { color: COLORS.ink, fontSize: 26, fontWeight: '900', marginTop: 7 },
-  resultLightText: { color: COLORS.white },
-  resultScore: { color: COLORS.purple, fontSize: 44, fontWeight: '900', marginTop: 13, fontVariant: ['tabular-nums'] },
-  resultTarget: { fontSize: 15, fontWeight: '700' },
-  resultProgressTrack: { height: 7, width: '100%', maxWidth: 320, borderRadius: 4, backgroundColor: '#E7E4EF', marginTop: 8, overflow: 'hidden' },
-  resultProgressTrackWon: { backgroundColor: 'rgba(255,255,255,0.24)' },
-  resultProgress: { height: '100%', backgroundColor: COLORS.purple, borderRadius: 4 },
-  resultProgressWon: { backgroundColor: COLORS.yellow },
-  resultCopy: { color: COLORS.muted, textAlign: 'center', fontSize: 13, lineHeight: 19, marginTop: 15, maxWidth: 300 },
-  retryButton: { backgroundColor: COLORS.purple, borderRadius: 14, paddingHorizontal: 22, paddingVertical: 13, marginTop: 19 },
-  retryButtonText: { color: COLORS.white, fontSize: 13, fontWeight: '800' },
-  continueButton: { width: '100%', minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: COLORS.purple, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 10, marginTop: 16 },
-  continueButtonText: { color: COLORS.white, fontSize: 15, fontWeight: '800', textAlign: 'center' },
-  wordsPanel: { width: '100%', maxWidth: 510, alignSelf: 'center', marginTop: 15, backgroundColor: COLORS.white, borderColor: COLORS.border, borderWidth: 1, borderRadius: 18, padding: 15 },
-  wordsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  wordsEyebrow: { color: COLORS.purple, fontSize: 9, letterSpacing: 1.2, fontWeight: '900' },
-  wordsTitle: { color: COLORS.ink, fontSize: 16, fontWeight: '900', marginTop: 2 },
-  wordsCount: { minWidth: 30, height: 30, paddingHorizontal: 8, borderRadius: 15, backgroundColor: COLORS.pale, alignItems: 'center', justifyContent: 'center' },
-  wordsCountText: { color: COLORS.purple, fontSize: 12, fontWeight: '900' },
-  wordsList: { maxHeight: 250 },
-  noWords: { color: COLORS.muted, fontSize: 12, paddingVertical: 8 },
-  wordRow: { flexDirection: 'column', alignItems: 'stretch', gap: 9, borderTopWidth: 1, borderColor: '#EFEDF3', paddingVertical: 12 },
-  wordCopy: { flex: 1 },
-  wordPrompt: { color: COLORS.ink, fontSize: 14, fontWeight: '800' },
-  wordTranslation: { color: COLORS.muted, fontSize: 12, marginTop: 2 },
-  saveWordButton: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: COLORS.pale, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 10 },
-  saveWordButtonDisabled: { opacity: 0.43 },
-  saveWordText: { color: COLORS.purple, fontSize: 15, fontWeight: '800', textAlign: 'center' },
-  emptyState: { backgroundColor: COLORS.cream, borderRadius: 18, padding: 22, alignItems: 'center' },
-  emptyTitle: { color: COLORS.ink, fontSize: 16, fontWeight: '800' },
-  emptyBody: { color: COLORS.muted, fontSize: 13, marginTop: 6, textAlign: 'center' },
-});
+function createStyles(colors, compact) {
+  const cardHeight = compact ? 270 : 292;
+  return StyleSheet.create({
+    container: { width: '100%', minWidth: 0, maxWidth: 560, alignSelf: 'center', paddingHorizontal: compact ? 12 : 18, paddingTop: 16, paddingBottom: 20 },
+    topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 16 },
+    eyebrow: { color: colors.purple, fontSize: 11, letterSpacing: 1.5, fontWeight: '800' },
+    promptSmall: { color: colors.ink, fontSize: compact ? 14 : 16, fontWeight: '700', marginTop: 4 },
+    timerBadge: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: colors.white, borderColor: colors.border, borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8 },
+    timerBadgeUrgent: { backgroundColor: colors.coral, borderColor: colors.errorInk },
+    timerDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.success },
+    timerDotUrgent: { backgroundColor: colors.errorInk },
+    timerText: { color: colors.ink, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    timerTextUrgent: { color: colors.coralInk },
+    scoreRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 7 },
+    scoreLabel: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+    scoreText: { color: colors.purple, fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'] },
+    scoreTarget: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+    progressTrack: { height: 7, backgroundColor: colors.border, borderRadius: 5, overflow: 'hidden', marginBottom: 18 },
+    progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 5 },
+    cardStage: { minHeight: compact ? 278 : 300, position: 'relative', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 7, paddingBottom: 8 },
+    cardShadow: { position: 'absolute', top: 12, left: 17, right: 3, bottom: 0, borderRadius: 24, backgroundColor: colors.pale, transform: [{ rotate: '2deg' }] },
+    card: { width: '100%', minWidth: 0, maxWidth: 500, minHeight: cardHeight, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: colors.edge, shadowColor: '#39305F', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.12, shadowRadius: 18, elevation: 5 },
+    webSwipeCard: { touchAction: 'pan-y' },
+    cardGradient: { minHeight: cardHeight, paddingHorizontal: compact ? 16 : 22, paddingTop: compact ? 17 : 21, paddingBottom: 17, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+    cardDecorTop: { position: 'absolute', width: 180, height: 180, borderRadius: 100, backgroundColor: colors.pale, top: -118, right: -56 },
+    cardKicker: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: colors.pale, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 20, marginBottom: 12 },
+    cardKickerDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.purple },
+    cardKickerText: { color: colors.purple, fontSize: 9, fontWeight: '900', letterSpacing: 1.15 },
+    cardQuestion: { color: colors.muted, fontSize: 13, fontWeight: '600', marginBottom: 14, textAlign: 'center' },
+    wordBlock: { alignItems: 'center', maxWidth: '100%' },
+    wordLabel: { color: colors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 1.6, marginBottom: 5 },
+    prompt: { color: colors.ink, fontSize: compact ? 25 : 28, lineHeight: compact ? 30 : 34, fontWeight: '900', textAlign: 'center' },
+    wordDivider: { flexDirection: 'row', alignItems: 'center', width: '72%', gap: 10, marginVertical: 13 },
+    dividerLine: { height: 1, backgroundColor: colors.divider, flex: 1 },
+    dividerSpark: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' },
+    sparkText: { color: colors.ink, fontSize: 12 },
+    translationPill: { width: '100%', minWidth: 0, maxWidth: 360, backgroundColor: colors.field, borderColor: colors.border, borderWidth: 1, borderRadius: 14, minHeight: 48, paddingVertical: 10, paddingHorizontal: 15, justifyContent: 'center', alignItems: 'center' },
+    option: { color: colors.ink, fontSize: compact ? 18 : 20, lineHeight: compact ? 24 : 26, fontWeight: '750', textAlign: 'center' },
+    cardBottom: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+    cardBottomText: { color: colors.muted, fontSize: 10, fontWeight: '600' },
+    cardBottomDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: colors.border },
+    feedback: { color: colors.muted, fontSize: 12, textAlign: 'center', fontWeight: '600', minHeight: 24, paddingTop: 5 },
+    feedbackGood: { color: colors.success },
+    feedbackBad: { color: colors.errorInk },
+    actions: { width: '100%', maxWidth: 500, alignSelf: 'center', flexDirection: 'row', gap: compact ? 8 : 12, marginTop: 5 },
+    answerButton: { minWidth: 0, minHeight: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: compact ? 5 : 8, paddingHorizontal: compact ? 8 : 15, borderWidth: 1.5 },
+    noButton: { flex: 0.8, backgroundColor: colors.white, borderColor: colors.coral },
+    yesButton: { flex: 1.2, backgroundColor: colors.primary, borderColor: colors.primary },
+    buttonPressed: { opacity: 0.82, transform: [{ scale: 0.98 }] },
+    noIcon: { color: colors.coralInk, fontSize: 24, lineHeight: 26, fontWeight: '500' },
+    noButtonText: { color: colors.coralInk, fontSize: compact ? 12 : 13, fontWeight: '900', letterSpacing: 0.6 },
+    yesIcon: { color: colors.onPrimary, fontSize: 18, fontWeight: '800' },
+    yesButtonText: { color: colors.onPrimary, fontSize: compact ? 11 : 13, fontWeight: '900', letterSpacing: 0.35 },
+    resultWrap: { width: '100%', minWidth: 0, maxWidth: 560, alignSelf: 'center', paddingHorizontal: compact ? 12 : 18, paddingVertical: 14 },
+    resultCard: { minHeight: compact ? 300 : 340, borderRadius: 24, padding: compact ? 18 : 26, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+    resultCardLost: { borderColor: colors.edge, shadowColor: '#39305F', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 14, elevation: 3 },
+    resultIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+    resultIconWon: { backgroundColor: 'rgba(255,255,255,0.18)' },
+    resultIconLost: { backgroundColor: colors.yellow },
+    resultIconText: { fontSize: 25, color: colors.ink, fontWeight: '800' },
+    resultEyebrow: { color: colors.heroAccent, fontSize: 10, letterSpacing: 1.6, fontWeight: '900', textAlign: 'center' },
+    resultTitle: { color: colors.ink, fontSize: compact ? 23 : 26, fontWeight: '900', marginTop: 7, textAlign: 'center' },
+    resultLightText: { color: '#FFFFFF' },
+    resultScore: { color: colors.purple, fontSize: 44, fontWeight: '900', marginTop: 13, fontVariant: ['tabular-nums'] },
+    resultTarget: { fontSize: 15, fontWeight: '700' },
+    resultProgressTrack: { height: 7, width: '100%', maxWidth: 320, borderRadius: 4, backgroundColor: colors.border, marginTop: 8, overflow: 'hidden' },
+    resultProgressTrackWon: { backgroundColor: 'rgba(255,255,255,0.24)' },
+    resultProgress: { height: '100%', backgroundColor: colors.primary, borderRadius: 4 },
+    resultProgressWon: { backgroundColor: colors.yellow },
+    resultCopy: { color: colors.muted, textAlign: 'center', fontSize: 13, lineHeight: 19, marginTop: 15, maxWidth: 300 },
+    retryButton: { backgroundColor: colors.primary, borderRadius: 14, paddingHorizontal: 22, paddingVertical: 13, marginTop: 19 },
+    retryButtonText: { color: colors.onPrimary, fontSize: 13, fontWeight: '800' },
+    continueButton: { width: '100%', minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.primary, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 10, marginTop: 16 },
+    continueButtonText: { color: colors.onPrimary, fontSize: 15, fontWeight: '800', textAlign: 'center' },
+    wordsPanel: { width: '100%', minWidth: 0, maxWidth: 510, alignSelf: 'center', marginTop: 15, backgroundColor: colors.white, borderColor: colors.border, borderWidth: 1, borderRadius: 18, padding: compact ? 12 : 15 },
+    wordsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 },
+    wordsEyebrow: { color: colors.purple, fontSize: 9, letterSpacing: 1.2, fontWeight: '900' },
+    wordsTitle: { color: colors.ink, fontSize: 16, fontWeight: '900', marginTop: 2 },
+    wordsCount: { minWidth: 30, height: 30, paddingHorizontal: 8, borderRadius: 15, backgroundColor: colors.pale, alignItems: 'center', justifyContent: 'center' },
+    wordsCountText: { color: colors.purple, fontSize: 12, fontWeight: '900' },
+    wordsList: { maxHeight: 250 },
+    noWords: { color: colors.muted, fontSize: 12, paddingVertical: 8 },
+    wordRow: { flexDirection: 'column', alignItems: 'stretch', gap: 9, borderTopWidth: 1, borderColor: colors.divider, paddingVertical: 12 },
+    wordCopy: { flex: 1, minWidth: 0 },
+    wordPrompt: { color: colors.ink, fontSize: 14, fontWeight: '800' },
+    wordTranslation: { color: colors.muted, fontSize: 12, marginTop: 2 },
+    saveWordButton: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.pale, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 10 },
+    saveWordButtonDisabled: { opacity: 0.43 },
+    saveWordText: { color: colors.purple, fontSize: compact ? 13 : 15, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
+    emptyState: { backgroundColor: colors.cream, borderRadius: 18, padding: compact ? 16 : 22, alignItems: 'center' },
+    emptyTitle: { color: colors.ink, fontSize: 16, fontWeight: '800' },
+    emptyBody: { color: colors.muted, fontSize: 13, marginTop: 6, textAlign: 'center' },
+  });
+}

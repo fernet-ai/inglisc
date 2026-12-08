@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import MiniGameSwipe from './MiniGameSwipe';
 import { generateMiniGameCards } from '../services/miniGameService';
 
 const RETRY_DELAY = 2200;
 const CARDS_PER_ATTEMPT = 300;
+const DEFAULT_THEME = { ink: '#202340', muted: '#626681', purple: '#5844C5', cream: '#F8F6F0', white: '#FFFFFF', edge: '#EEECF2' };
 
 export default function MiniGameContainer({
+  theme = DEFAULT_THEME,
   onGameComplete,
   onContinue,
   memoWords = [],
@@ -15,6 +17,7 @@ export default function MiniGameContainer({
   targetScore = 20,
   allowRetry = true,
 }) {
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [cards, setCards] = useState([]);
   const [seenWords, setSeenWords] = useState([]);
   const [attemptNumber, setAttemptNumber] = useState(1);
@@ -99,7 +102,7 @@ export default function MiniGameContainer({
   }, []);
 
   if (loading) {
-    return <View style={styles.loading}><ActivityIndicator color="#5844C5" /><Text style={styles.loadingText}>Prepariamo le carte…</Text></View>;
+    return <View style={styles.loading}><ActivityIndicator color={theme.purple} /><Text style={styles.loadingText}>Prepariamo le carte…</Text></View>;
   }
 
   if (!cards.length) {
@@ -110,6 +113,7 @@ export default function MiniGameContainer({
     <View style={styles.container}>
       <MiniGameSwipe
         key={attemptNumber}
+        theme={theme}
         cards={cards}
         attemptNumber={attemptNumber}
         onGameEnd={handleGameEnd}
@@ -128,12 +132,14 @@ export default function MiniGameContainer({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { width: '100%', alignItems: 'center' },
-  loading: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  loadingText: { color: '#626681', fontSize: 14, fontWeight: '600' },
-  error: { width: '100%', backgroundColor: '#FFF9F2', borderColor: '#E9E2D6', borderWidth: 1, borderRadius: 18, padding: 20, alignItems: 'center' },
-  errorTitle: { color: '#202340', fontSize: 16, fontWeight: '800' },
-  errorBody: { color: '#626681', fontSize: 13, textAlign: 'center', marginTop: 6 },
-  retryNotice: { color: '#5844C5', fontSize: 11, fontWeight: '700', marginTop: 2 },
-});
+function createStyles(theme) {
+  return StyleSheet.create({
+    container: { width: '100%', alignItems: 'center' },
+    loading: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 12 },
+    loadingText: { color: theme.muted, fontSize: 14, fontWeight: '600' },
+    error: { width: '100%', backgroundColor: theme.cream, borderColor: theme.edge, borderWidth: 1, borderRadius: 18, padding: 20, alignItems: 'center' },
+    errorTitle: { color: theme.ink, fontSize: 16, fontWeight: '800' },
+    errorBody: { color: theme.muted, fontSize: 13, textAlign: 'center', marginTop: 6 },
+    retryNotice: { color: theme.purple, fontSize: 11, fontWeight: '700', marginTop: 2 },
+  });
+}
