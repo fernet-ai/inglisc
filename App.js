@@ -777,11 +777,11 @@ function AppContent({ onCoffeeThanks }) {
             <View style={s.nicknameModalHandle} />
             <View style={s.nicknameModalTitleRow}>
               <View style={s.nicknameModalIcon}>
-                <MaterialCommunityIcons name="account-multiple-check" size={28} color={C.onPrimary} />
+                <MaterialCommunityIcons name="account-multiple-check" size={26} color={C.onPrimary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.nicknameModalTitle}>Profilo</Text>
-                <Text style={s.nicknameModalSubtitle}>Gestisci il tuo nickname</Text>
+                <Text style={s.nicknameModalSubtitle}>Gestisci il tuo nickname e memo</Text>
               </View>
               <Pressable accessibilityRole="button" onPress={() => setNicknameModalOpen(false)} style={s.nicknameModalCloseBtn}>
                 <MaterialCommunityIcons name="close" size={24} color={C.onPrimary} />
@@ -790,57 +790,48 @@ function AppContent({ onCoffeeThanks }) {
           </LinearGradient>
           <ScrollView style={s.nicknameModalContent} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
             <View style={s.nicknameModalBody}>
-              <View style={s.nicknameModalSection}>
-                <Text style={s.nicknameModalLabel}>📝 Il tuo nome</Text>
-                <View style={s.nicknameModalInputContainer}>
-                  <MaterialCommunityIcons name="pencil-circle" size={20} color={C.purple} />
-                  <TextInput 
-                    placeholder="Scegli un nickname..." 
-                    placeholderTextColor={C.placeholder}
-                    value={editingNickname} 
-                    onChangeText={setEditingNickname} 
-                    maxLength={30} 
-                    autoCapitalize="words"
-                    accessibilityLabel="Nickname"
-                    style={s.nicknameModalInput}
-                  />
-                </View>
+              <View style={s.nicknameModalInputContainer}>
+                <MaterialCommunityIcons name="pencil-circle" size={18} color={C.purple} />
+                <TextInput 
+                  placeholder="Scegli un nickname..." 
+                  placeholderTextColor={C.placeholder}
+                  value={editingNickname} 
+                  onChangeText={savedNickname ? undefined : setEditingNickname}
+                  editable={!savedNickname}
+                  maxLength={30} 
+                  autoCapitalize="words"
+                  accessibilityLabel="Nickname"
+                  style={[s.nicknameModalInput, savedNickname && s.nicknameModalInputDisabled]}
+                />
                 <Text style={s.nicknameModalCharCount}>{editingNickname.length}/30</Text>
               </View>
 
-              <View style={s.nicknameModalDivider} />
-
-              <View style={s.nicknameModalSection}>
-                <Text style={s.nicknameModalLabel}>⚙️ Azioni</Text>
-                <View style={s.nicknameModalButtonGroup}>
+              <View style={s.nicknameModalButtonGroup}>
+                {!savedNickname && (
                   <Button 
-                    title="Salva Nickname" 
+                    title="Salva" 
                     icon="check-circle-outline" 
-                    disabled={!editingNickname.trim() || editingNickname === savedNickname} 
+                    disabled={!editingNickname.trim()} 
                     onPress={async () => { 
                       const normalized = editingNickname.trim(); 
-                      if (normalized && normalized !== savedNickname) { 
+                      if (normalized) { 
                         await SessionManager.saveNickname(normalized); 
                         setNicknameModalOpen(false); 
                       } 
                     }} 
                   />
-                  <Button 
-                    kind="secondary" 
-                    title="Cancella Dati" 
-                    icon="trash-can-outline" 
-                    onPress={async () => { 
-                      await SessionManager.clearSession(); 
-                      await AsyncStorage.removeItem('@inglisc/memo-v1'); 
-                      setNicknameModalOpen(false); 
-                      setEditingNickname(''); 
-                    }} 
-                  />
-                </View>
-              </View>
-
-              <View style={s.nicknameModalFooter}>
-                <Text style={s.nicknameModalHint}>💡 Il tuo nickname sarà salvato per 24 ore</Text>
+                )}
+                <Button 
+                  kind="secondary" 
+                  title="Cancella Dati" 
+                  icon="trash-can-outline" 
+                  onPress={async () => { 
+                    await SessionManager.clearSession(); 
+                    await AsyncStorage.removeItem('@inglisc/memo-v1'); 
+                    setNicknameModalOpen(false); 
+                    setEditingNickname(''); 
+                  }} 
+                />
               </View>
             </View>
           </ScrollView>
@@ -911,7 +902,7 @@ function buildStyles() {
     flashcardsMissedTranslation: { flex: 1, color: C.muted, fontSize: 14, textAlign: 'right' },
     flashcardsActions: { width: '100%', gap: 8 },
     quickSurface: { borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', shadowColor: '#292543', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 2 },
-    contactBackdrop: { flex: 1, backgroundColor: 'rgba(20, 19, 35, 0.6)' }, contactScroll: { flexGrow: 1, justifyContent: 'center', padding: 20 }, contactPanel: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: C.white, borderRadius: 22, padding: 24, gap: 18, borderWidth: 1, borderColor: C.edge }, contactTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, contactIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: C.coral, alignItems: 'center', justifyContent: 'center' }, contactClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, contactHeading: { gap: 7 }, contactTitle: { color: C.ink, fontSize: 26, lineHeight: 32, fontWeight: '900' }, contactField: { gap: 8 }, contactInput: { minHeight: 150, paddingTop: 14 }, contactCount: { color: C.muted, fontSize: 12, textAlign: 'right' }, contactError: { color: C.errorInk, fontSize: 13, lineHeight: 19, fontWeight: '700' }, nicknameModalBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'flex-end' }, nicknameModalContainer: { backgroundColor: C.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '90%', overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.25, shadowRadius: 12, elevation: 8 }, nicknameModalHeader: { paddingTop: 12, paddingHorizontal: 24, paddingBottom: 20, gap: 12 }, nicknameModalHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255, 255, 255, 0.4)', alignSelf: 'center', marginBottom: 12 }, nicknameModalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 14 }, nicknameModalIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: 'rgba(255, 255, 255, 0.15)', alignItems: 'center', justifyContent: 'center' }, nicknameModalTitle: { color: C.onPrimary, fontSize: 22, fontWeight: '900', marginBottom: 2 }, nicknameModalSubtitle: { color: 'rgba(255, 255, 255, 0.90)', fontSize: 14, fontWeight: '500' }, nicknameModalCloseBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, nicknameModalContent: { flex: 1, paddingBottom: 8 }, nicknameModalBody: { padding: 24, gap: 20, paddingBottom: 32 }, nicknameModalSection: { gap: 12 }, nicknameModalLabel: { color: C.ink, fontSize: 16, fontWeight: '900', letterSpacing: 0.3 }, nicknameModalInputContainer: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.field, borderRadius: 16, borderWidth: 1, borderColor: C.border }, nicknameModalInput: { flex: 1, color: C.ink, fontSize: 16, fontWeight: '700', paddingVertical: 0 }, nicknameModalCharCount: { color: C.muted, fontSize: 12, fontWeight: '700', textAlign: 'right' }, nicknameModalDivider: { height: 1, backgroundColor: C.divider, marginVertical: 8 }, nicknameModalButtonGroup: { gap: 12, marginTop: 4 }, nicknameModalFooter: { backgroundColor: C.pale, borderRadius: 16, padding: 16, marginTop: 12 }, nicknameModalHint: { color: C.muted, fontSize: 13, fontWeight: '600', textAlign: 'center' },
+    contactBackdrop: { flex: 1, backgroundColor: 'rgba(20, 19, 35, 0.6)' }, contactScroll: { flexGrow: 1, justifyContent: 'center', padding: 20 }, contactPanel: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: C.white, borderRadius: 22, padding: 24, gap: 18, borderWidth: 1, borderColor: C.edge }, contactTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, contactIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: C.coral, alignItems: 'center', justifyContent: 'center' }, contactClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, contactHeading: { gap: 7 }, contactTitle: { color: C.ink, fontSize: 26, lineHeight: 32, fontWeight: '900' }, contactField: { gap: 8 }, contactInput: { minHeight: 150, paddingTop: 14 }, contactCount: { color: C.muted, fontSize: 12, textAlign: 'right' }, contactError: { color: C.errorInk, fontSize: 13, lineHeight: 19, fontWeight: '700' }, nicknameModalBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'flex-end' }, nicknameModalContainer: { backgroundColor: C.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '70%', maxWidth: 500, alignSelf: 'center', width: '95%', overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.25, shadowRadius: 12, elevation: 8 }, nicknameModalHeader: { paddingTop: 12, paddingHorizontal: 20, paddingBottom: 16, gap: 10 }, nicknameModalHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255, 255, 255, 0.4)', alignSelf: 'center', marginBottom: 8 }, nicknameModalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 }, nicknameModalIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: 'rgba(255, 255, 255, 0.15)', alignItems: 'center', justifyContent: 'center' }, nicknameModalTitle: { color: C.onPrimary, fontSize: 20, fontWeight: '900', marginBottom: 2 }, nicknameModalSubtitle: { color: 'rgba(255, 255, 255, 0.90)', fontSize: 13, fontWeight: '500' }, nicknameModalCloseBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }, nicknameModalContent: { flex: 1, paddingBottom: 8 }, nicknameModalBody: { padding: 18, gap: 14 }, nicknameModalInputContainer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: C.field, borderRadius: 14, borderWidth: 1, borderColor: C.border }, nicknameModalInput: { flex: 1, color: C.ink, fontSize: 15, fontWeight: '700', paddingVertical: 0 }, nicknameModalInputDisabled: { opacity: 0.6, color: C.muted }, nicknameModalCharCount: { color: C.muted, fontSize: 11, fontWeight: '700' }, nicknameModalButtonGroup: { gap: 10, marginTop: 4 },
     coffeeToast: { position: 'absolute', bottom: 24, left: 16, right: 16, alignSelf: 'center', maxWidth: 480, minHeight: 54, borderRadius: 16, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 12, elevation: 10, shadowColor: '#000000', shadowOpacity: .2, shadowOffset: { width: 0, height: 4 }, shadowRadius: 12, zIndex: 100 }, coffeeToastText: { color: C.white, fontSize: 15, fontWeight: '800', textAlign: 'center' },
     safe: { flex: 1, backgroundColor: C.cream }, wakeBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.12)', alignItems: 'center', justifyContent: 'center' }, wakeSpinner: { width: 68, height: 68, borderRadius: 18, backgroundColor: C.white, borderWidth: 1, borderColor: C.edge, alignItems: 'center', justifyContent: 'center' }, container: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
     nav: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, brand: { flexDirection: 'row', alignItems: 'center', gap: 9 }, brandMark: { width: 36, height: 36, borderRadius: 12, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }, brandMarkText: { color: C.heroAccent, fontSize: 24, fontWeight: '900' }, brandText: { fontSize: 22, fontWeight: '900', color: C.ink, letterSpacing: -1 }, nicknameDisplay: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, shadowColor: '#292543', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.18, shadowRadius: 10, elevation: 4 }, nicknameText: { color: C.onPrimary, fontSize: 14, fontWeight: '900', letterSpacing: 0.5 }, navRight: { flexDirection: 'row', gap: 4, alignItems: 'center' }, navRightCompact: { gap: 0 }, navButton: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 8 }, navButtonCompact: { minWidth: 40, paddingHorizontal: 4 }, navText: { color: C.purple, fontWeight: '700' }, activeBadge: { height: 32, minWidth: 48, borderRadius: 16, backgroundColor: C.pale, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 9 }, activeBadgeCompact: { height: 30, minWidth: 42, paddingHorizontal: 7 }, onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.success }, activeText: { color: C.ink, fontSize: 13, fontWeight: '900' },
