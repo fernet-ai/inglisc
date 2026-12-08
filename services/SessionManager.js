@@ -39,16 +39,12 @@ export const SessionManager = {
 
   // Cancella nickname e cronologia al logout volontario
   async clearSession() {
-    try {
-      console.log('🗑️ SessionManager: Cancellando sessione...');
-      await AsyncStorage.multiRemove([
-        NICKNAME_KEY,
-        HAS_JOINED_KEY
-      ]);
-      console.log('✅ SessionManager: Sessione cancellata con successo');
-    } catch (error) {
-      console.error('❌ SessionManager: Errore cancellazione sessione:', error);
-    }
+    console.log('🗑️ SessionManager: Cancellando sessione...');
+    await AsyncStorage.multiRemove([
+      NICKNAME_KEY,
+      HAS_JOINED_KEY
+    ]);
+    console.log('✅ SessionManager: Sessione cancellata con successo');
   },
 
   // Verifica se c'è un nickname salvato

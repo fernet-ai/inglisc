@@ -56,10 +56,6 @@ export default function useGame() {
     let live = true;
     (async () => {
       try {
-        // Pulisci sessioni fantasma scadute
-        const cleanup = await SessionManager.cleanupGhostSessions();
-        if (cleanup.cleaned) console.log('Sessione fantasma pulita:', cleanup.reason);
-
         const [saved, words, savedSecret] = await AsyncStorage.multiGet([SESSION, MEMO, SECRET]);
         const stored = saved[1] ? JSON.parse(saved[1]) : null;
         const list = words[1] ? JSON.parse(words[1]) : [];
@@ -253,10 +249,11 @@ export default function useGame() {
     try { await write; return true; }
     catch {
       if (memoRef.current === next) { memoRef.current = previous; setMemo(previous); }
-      setError('Impossibile salvare il memo sul dispositivo.');
+      setError('Impossibile aggiornare il memo sul dispositivo.');
       return false;
     }
   };
+  const clearMemo = () => updateMemo([]);
   const saveWord = (result) => {
     const text = result?.text || result?.options?.find(o => o.id === result.correctOptionId)?.text;
     if (!result?.prompt || !text) return Promise.resolve(false);
@@ -264,5 +261,5 @@ export default function useGame() {
     return updateMemo([{ prompt: result.prompt, text }, ...memoRef.current]);
   };
   const retry = () => run(async () => { await refresh(current.current); return true; });
-  return { session, snapshot, ready, busy: busy || uncertain, serverWaking, error, setError, enter, action, forget, refresh: retry, memo, saveWord, removeWord: index => updateMemo(items => items.filter((_, i) => i !== index)), secret, activeUsers, coffeeCount, offerCoffee, openLobbies };
+  return { session, snapshot, ready, busy: busy || uncertain, serverWaking, error, setError, enter, action, forget, refresh: retry, memo, saveWord, clearMemo, removeWord: index => updateMemo(items => items.filter((_, i) => i !== index)), secret, activeUsers, coffeeCount, offerCoffee, openLobbies };
 }

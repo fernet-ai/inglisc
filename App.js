@@ -122,24 +122,12 @@ function Home({ game, open, onCoffeeThanks, savedNickname }) {
   const { width } = useWindowDimensions();
   const compact = width < 380;
   const nicknameInput = useRef(null);
-  const [nickname, setNickname] = useState('');
+  const [nickname, setNickname] = useState(savedNickname || '');
   const [code, setCode] = useState('');
   const [roundCount, setRoundCount] = useState(3);
   const [expandedLobby, setExpandedLobby] = useState(null);
   const [contactOpen, setContactOpen] = useState(false);
-  
-  // Carica il nickname salvato al primo render
-  useEffect(() => {
-    const loadSavedNickname = async () => {
-      try {
-        const saved = await SessionManager.loadNickname();
-        if (saved) setNickname(saved);
-      } catch (error) {
-        console.error('Errore caricamento nickname in Home:', error);
-      }
-    };
-    loadSavedNickname();
-  }, []);
+  useEffect(() => { setNickname(savedNickname || ''); }, [savedNickname]);
   
   const offerCoffee = () => {
     const name = nickname.normalize('NFKC').trim();
@@ -708,6 +696,7 @@ function AppContent({ onCoffeeThanks }) {
   const [coffeeCount, setCoffeeCount] = useState(0);
   const [nicknameModalOpen, setNicknameModalOpen] = useState(false);
   const [editingNickname, setEditingNickname] = useState('');
+  const [profileError, setProfileError] = useState('');
   const lastSoundEvent = useRef(null);
   const scrollView = useRef(null);
   useEffect(() => { void attachSoundPlayer(audioPlayer); }, [audioPlayer]);
@@ -747,7 +736,7 @@ function AppContent({ onCoffeeThanks }) {
         {!compactHeader && <Text style={s.brandText}>InGliSc<Text style={{ color: C.purple }}>!</Text></Text>}
       </Pressable>
       {savedNickname ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Profilo: ${savedNickname}`} onPress={() => { setEditingNickname(savedNickname); setNicknameModalOpen(true); }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Profilo: ${savedNickname}`} onPress={() => { setEditingNickname(savedNickname); setProfileError(''); setNicknameModalOpen(true); }}>
           <LinearGradient 
             colors={[C.primary, C.purple]} 
             start={{ x: 0, y: 0 }} 
@@ -823,13 +812,23 @@ function AppContent({ onCoffeeThanks }) {
                   title="Cancella Dati" 
                   icon="trash-can-outline" 
                   onPress={async () => { 
-                    await SessionManager.clearSession(); 
-                    await AsyncStorage.removeItem('@inglisc/memo-v1'); 
-                    setNicknameModalOpen(false); 
-                    setEditingNickname(''); 
+                    setProfileError('');
+                    try {
+                      if (!await game.clearMemo()) {
+                        setProfileError('Non è stato possibile cancellare le parole salvate. Riprova.');
+                        return;
+                      }
+                      await SessionManager.clearSession();
+                      setNicknameModalOpen(false);
+                      setEditingNickname('');
+                    } catch (error) {
+                      console.error('Errore cancellazione dati profilo:', error);
+                      setProfileError('Non è stato possibile cancellare tutti i dati. Riprova.');
+                    }
                   }} 
                 />
               </View>
+              {!!profileError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.errorText}>{profileError}</Text>}
             </View>
           </ScrollView>
         </View>
