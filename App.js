@@ -118,7 +118,7 @@ function ContactModal({ visible, onClose }) {
   </Modal>;
 }
 
-function Home({ game, open, onCoffeeThanks }) {
+function Home({ game, open, onCoffeeThanks, savedNickname }) {
   const { width } = useWindowDimensions();
   const compact = width < 380;
   const nicknameInput = useRef(null);
@@ -835,7 +835,7 @@ function AppContent({ onCoffeeThanks }) {
         </View>
       </View>
     </Modal>
-    {!game.ready || !themeReady ? <ActivityIndicator size="large" color={C.purple} /> : <ScreenEntrance key={screenKey}>{activePage === 'home' ? <Home game={game} open={setPage} onCoffeeThanks={onCoffeeThanks} /> : activePage === 'rules' ? <Rules /> : activePage === 'memo' ? <Memo game={game} onStart={() => setPage('flashcards')} /> : activePage === 'flashcards' ? <Flashcards words={game.memo} onOpenMemo={() => setPage('memo')} /> : <Game game={game} theme={C} />}</ScreenEntrance>}
+    {!game.ready || !themeReady ? <ActivityIndicator size="large" color={C.purple} /> : <ScreenEntrance key={screenKey}>{activePage === 'home' ? <Home game={game} open={setPage} onCoffeeThanks={onCoffeeThanks} savedNickname={savedNickname} /> : activePage === 'rules' ? <Rules /> : activePage === 'memo' ? <Memo game={game} onStart={() => setPage('flashcards')} /> : activePage === 'flashcards' ? <Flashcards words={game.memo} onOpenMemo={() => setPage('memo')} /> : <Game game={game} theme={C} />}</ScreenEntrance>}
     <View style={{ height: 28 }} />
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
