@@ -1,20 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { calculatePoints } from '../services/miniGameService';
+import useSwipeCard from './useSwipeCard';
 import { getMiniGameColors, MiniGameAnswerButtons, MiniGameQuestionCard, MiniGameTimer, MiniGameWordRecap } from './MiniGameUI';
 
 const COLORS = getMiniGameColors();
-const SWIPE_THRESHOLD = 85;
-
-const findTouch = (touches, identifier) => {
-  if (!touches) return null;
-  for (let index = 0; index < touches.length; index += 1) {
-    if (touches[index].identifier === identifier) return touches[index];
-  }
-  return null;
-};
 
 export default function MiniGameSwipe({
   theme = COLORS,
@@ -44,12 +36,13 @@ export default function MiniGameSwipe({
   const [fxFeedback, setFxFeedback] = useState(null);
   const fxCounter = useRef(0);
   const [answering, setAnswering] = useState(false);
-  const panX = useRef(new Animated.Value(0)).current;
-  const panY = useRef(new Animated.Value(0)).current;
+  const answerRef = useRef(null);
+  const swipe = useSwipeCard({ onSwipe: choice => answerRef.current?.(choice), enabled: !gameEnded && !answering, screenWidth });
+  const swipeRef = useRef(swipe);
+  swipeRef.current = swipe;
   const scoreRef = useRef(0);
   const finishedRef = useRef(false);
   const answeringRef = useRef(false);
-  const touchGestureRef = useRef(null);
   const timerRef = useRef(null);
   const onGameEndRef = useRef(onGameEnd);
   const onCardAnsweredRef = useRef(onCardAnswered);
@@ -81,22 +74,7 @@ export default function MiniGameSwipe({
     setFeedback(isRight ? `Esatto! +${points}` : `Non proprio, ${points}`);
     setFxFeedback({ kind: isRight ? 'correct' : 'wrong', points, key: ++fxCounter.current });
 
-    const direction = saidCorrect ? 1 : -1;
-    Animated.sequence([
-      Animated.delay(isRight ? 230 : 420),
-      Animated.parallel([
-        Animated.timing(panX, {
-          toValue: direction * Math.max(screenWidth, 440),
-          duration: 210,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        Animated.timing(panY, {
-          toValue: -18,
-          duration: 210,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-      ]),
-    ]).start(() => {
+    swipeRef.current.flyOut(saidCorrect, isRight ? 230 : 420, () => {
       if (nextScore >= targetScore) {
         finishGame(true, nextScore);
         return;
@@ -106,84 +84,15 @@ export default function MiniGameSwipe({
         finishGame(false, nextScore);
         return;
       }
-      panX.setValue(0);
-      panY.setValue(0);
+      swipeRef.current.reset();
       setCurrentIndex(currentIndex + 1);
       setFeedback(null);
       answeringRef.current = false;
       setAnswering(false);
     });
-  }, [cards.length, currentIndex, finishGame, panX, panY, screenWidth, targetScore]);
+  }, [cards.length, currentIndex, finishGame, targetScore]);
 
-  const answerRef = useRef(answer);
   answerRef.current = answer;
-  const panResponder = useRef(PanResponder.create({
-    onStartShouldSetPanResponder: () => Platform.OS !== 'web' && !finishedRef.current,
-    onMoveShouldSetPanResponder: (_, { dx, dy }) => Platform.OS !== 'web' && !finishedRef.current && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy),
-    onPanResponderMove: (_, { dx, dy }) => {
-      panX.setValue(dx);
-      panY.setValue(Math.max(-14, Math.min(14, dy)));
-    },
-    onPanResponderRelease: (_, { dx }) => {
-      if (dx > SWIPE_THRESHOLD) answerRef.current(true);
-      else if (dx < -SWIPE_THRESHOLD) answerRef.current(false);
-      else {
-        Animated.spring(panX, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start();
-        Animated.spring(panY, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start();
-      }
-    },
-    onPanResponderTerminate: () => {
-      Animated.spring(panX, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start();
-      Animated.spring(panY, { toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start();
-    },
-  })).current;
-  const handleTouchStart = event => {
-    const nativeEvent = event.nativeEvent;
-    if (nativeEvent.touches?.length !== 1 || finishedRef.current || answeringRef.current) {
-      touchGestureRef.current = null;
-      return;
-    }
-    const touch = nativeEvent.touches[0];
-    touchGestureRef.current = {
-      identifier: touch.identifier,
-      startX: touch.clientX,
-      startY: touch.clientY,
-      horizontal: false,
-    };
-  };
-  const handleTouchMove = event => {
-    const gesture = touchGestureRef.current;
-    if (!gesture) return;
-    const touch = findTouch(event.nativeEvent.touches, gesture.identifier);
-    if (!touch) return;
-    const dx = touch.clientX - gesture.startX;
-    const dy = touch.clientY - gesture.startY;
-    if (!gesture.horizontal && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) {
-      gesture.horizontal = true;
-    }
-    if (gesture.horizontal) {
-      panX.setValue(dx);
-      panY.setValue(Math.max(-14, Math.min(14, dy)));
-    }
-  };
-  const resetTouchSwipe = () => {
-    touchGestureRef.current = null;
-    Animated.spring(panX, { toValue: 0, useNativeDriver: false }).start();
-    Animated.spring(panY, { toValue: 0, useNativeDriver: false }).start();
-  };
-  const handleTouchEnd = event => {
-    const gesture = touchGestureRef.current;
-    touchGestureRef.current = null;
-    if (!gesture?.horizontal) return;
-    const touch = findTouch(event.nativeEvent.changedTouches, gesture.identifier);
-    const dx = touch ? touch.clientX - gesture.startX : 0;
-    if (dx > SWIPE_THRESHOLD) answerRef.current(true);
-    else if (dx < -SWIPE_THRESHOLD) answerRef.current(false);
-    else {
-      Animated.spring(panX, { toValue: 0, useNativeDriver: false }).start();
-      Animated.spring(panY, { toValue: 0, useNativeDriver: false }).start();
-    }
-  };
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -205,7 +114,6 @@ export default function MiniGameSwipe({
   const card = cards[currentIndex];
   currentCardRef.current = card;
   const progress = Math.max(0, Math.min(1, score / targetScore));
-  const rotate = panX.interpolate({ inputRange: [-200, 0, 200], outputRange: ['-9deg', '0deg', '9deg'], extrapolate: 'clamp' });
   if (gameEnded) {
     return (
       <View style={styles.resultWrap}>
@@ -250,13 +158,8 @@ export default function MiniGameSwipe({
         theme={colors}
         card={card}
         feedback={fxFeedback}
-        gestureProps={Platform.OS === 'web' ? {
-            onTouchStart: handleTouchStart,
-            onTouchMove: handleTouchMove,
-            onTouchEnd: handleTouchEnd,
-            onTouchCancel: resetTouchSwipe,
-          } : panResponder.panHandlers}
-        animatedStyle={{ transform: [{ translateX: panX }, { translateY: panY }, { rotate }] }}
+        gestureProps={swipe.gestureProps}
+        animatedStyle={swipe.animatedStyle}
       />
 
       <Text style={[styles.feedback, feedback && (feedback.startsWith('Esatto') ? styles.feedbackGood : styles.feedbackBad)]}>

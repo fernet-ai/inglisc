@@ -19,6 +19,7 @@ import { formatOption } from './services/formatOption';
 import { shuffleWords } from './services/flashcards';
 import MiniGameScreen from './screens/MiniGameScreen';
 import { APK_URL, fetchAvailableUpdate, isAndroidBrowser } from './services/appUpdate';
+import useSwipeCard from './components/useSwipeCard';
 import ChampionCelebration from './components/ChampionCelebration';
 import TieBreakRace from './components/TieBreakRace';
 import EliminableOption from './components/OptionEliminationFx';
@@ -624,9 +625,35 @@ function TieBreak({ game, snap }) {
     const timer = setInterval(update, 250);
     return () => clearInterval(timer);
   }, [tie?.endsAt, tie?.number]);
+  const [answeredIds, setAnsweredIds] = useState({});
+  const answerQueue = useRef(Promise.resolve());
+  const generation = useRef(0);
+  const flying = useRef(false);
+  const answerRef = useRef(null);
+  const { width: windowWidth } = useWindowDimensions();
+  const swipe = useSwipeCard({ onSwipe: choice => answerRef.current?.(choice), enabled: !!tie?.card, screenWidth: windowWidth });
+  useEffect(() => { generation.current += 1; setAnsweredIds({}); }, [tie?.number]);
   if (!tie) return <Notice>Prepariamo lo spareggio…</Notice>;
   const participant = tie.participantIds.includes(snap.me);
-  const answer = correct => game.action('tie-break-answer', { cardId: tie.card.id, correct });
+  // Cards already answered are skipped locally, so the next one appears without waiting for the server.
+  const currentCard = [tie.card, ...(tie.upcoming || [])].filter(Boolean).find(card => !answeredIds[card.id]) || null;
+  const answer = correct => {
+    const card = currentCard;
+    if (!card || flying.current || seconds <= 0) return;
+    flying.current = true;
+    const gen = generation.current;
+    swipe.flyOut(correct, 0, () => {
+      setAnsweredIds(previous => ({ ...previous, [card.id]: true }));
+      swipe.reset();
+      flying.current = false;
+    });
+    answerQueue.current = answerQueue.current.then(async () => {
+      if (gen !== generation.current) return;
+      const ok = await game.action('tie-break-answer', { cardId: card.id, correct });
+      if (!ok && gen === generation.current) { generation.current += 1; setAnsweredIds({}); }
+    });
+  };
+  answerRef.current = answer;
   return <>
     <MiniGameIntro
       theme={C}
@@ -646,10 +673,10 @@ function TieBreak({ game, snap }) {
       </View>
       <TieBreakRace theme={C} scores={tie.scores} me={snap.me} seconds={seconds} />
     </Card>
-    {participant && tie.card ? <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }}>
-      <MiniGameQuestionCard theme={C} feedback={fxFeedback} card={{ ...tie.card, option: formatOption(tie.card.option) }} />
+    {participant && tie.card ? !currentCard ? <Notice>Carico la prossima carta…</Notice> : <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+      <MiniGameQuestionCard theme={C} feedback={fxFeedback} gestureProps={swipe.gestureProps} animatedStyle={swipe.animatedStyle} card={{ ...currentCard, option: formatOption(currentCard.option) }} />
       <Text style={{ color: C.muted, fontSize: 12, textAlign: 'center', fontWeight: '600', minHeight: 24, paddingTop: 5 }}>Scegli Sì o No</Text>
-      <MiniGameAnswerButtons theme={C} onAnswer={answer} disabled={game.busy || seconds <= 0} />
+      <MiniGameAnswerButtons theme={C} onAnswer={answer} disabled={seconds <= 0} />
     </View> : participant ? <Notice>Carte completate: attendi la fine del tempo.</Notice> : <Notice>Lo spareggio è in corso: i tuoi punti non cambiano.</Notice>}
   </>;
 }
@@ -785,7 +812,7 @@ function AppContent({ onCoffeeThanks }) {
   const activePage = game.session && page === 'home' ? 'game' : page;
   const snapshot = game.snapshot;
   const screenKey = `${activePage}:${activePage === 'game' ? (snapshot?.round?.id || snapshot?.phase || 'loading') : ''}`;
-  useEffect(() => { scrollView.current?.scrollTo({ y: 0, animated: false }); }, [activePage]);
+  useEffect(() => { const reset = () => scrollView.current?.scrollTo({ y: 0, animated: false }); reset(); const id = setTimeout(reset, 60); return () => clearTimeout(id); }, [screenKey]);
   useEffect(() => {
     if (!snapshot) return;
     const eventKey = `${snapshot.code}:${snapshot.phase}:${snapshot.round?.id || ''}`;
@@ -845,7 +872,7 @@ function AppContent({ onCoffeeThanks }) {
               </Pressable>
             </View>
           </LinearGradient>
-          <ScrollView style={s.nicknameModalContent} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+          <ScrollView style={s.nicknameModalContent} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
             <View style={s.nicknameModalBody}>
               <View style={s.nicknameModalInputContainer}>
                 <MaterialCommunityIcons name="pencil-circle" size={18} color={C.purple} />
@@ -966,7 +993,7 @@ function buildStyles() {
     flashcardsMissedTranslation: { flex: 1, color: C.muted, fontSize: 14, textAlign: 'right' },
     flashcardsActions: { width: '100%', gap: 8 },
     quickSurface: { borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', shadowColor: '#292543', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 2 },
-    contactBackdrop: { flex: 1, backgroundColor: 'rgba(20, 19, 35, 0.6)' }, contactScroll: { flexGrow: 1, justifyContent: 'center', padding: 20 }, contactPanel: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: C.white, borderRadius: 22, padding: 24, gap: 18, borderWidth: 1, borderColor: C.edge }, contactTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, contactIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: C.coral, alignItems: 'center', justifyContent: 'center' }, contactClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, contactHeading: { gap: 7 }, contactTitle: { color: C.ink, fontSize: 26, lineHeight: 32, fontWeight: '900' }, contactField: { gap: 8 }, contactInput: { minHeight: 150, paddingTop: 14 }, contactCount: { color: C.muted, fontSize: 12, textAlign: 'right' }, contactError: { color: C.errorInk, fontSize: 13, lineHeight: 19, fontWeight: '700' }, nicknameModalBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'flex-end' }, nicknameModalContainer: { backgroundColor: C.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '70%', maxWidth: 500, alignSelf: 'center', width: '95%', overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.25, shadowRadius: 12, elevation: 8 }, nicknameModalHeader: { paddingTop: 12, paddingHorizontal: 20, paddingBottom: 16, gap: 10 }, nicknameModalHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255, 255, 255, 0.4)', alignSelf: 'center', marginBottom: 8 }, nicknameModalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 }, nicknameModalIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: 'rgba(255, 255, 255, 0.15)', alignItems: 'center', justifyContent: 'center' }, nicknameModalTitle: { color: C.onPrimary, fontSize: 20, fontWeight: '900', marginBottom: 2 }, nicknameModalSubtitle: { color: 'rgba(255, 255, 255, 0.90)', fontSize: 13, fontWeight: '500' }, nicknameModalCloseBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }, nicknameModalContent: { flex: 1, paddingBottom: 8 }, nicknameModalBody: { padding: 18, gap: 14 }, nicknameModalInputContainer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: C.field, borderRadius: 14, borderWidth: 1, borderColor: C.border }, nicknameModalInput: { flex: 1, color: C.ink, fontSize: 15, fontWeight: '700', paddingVertical: 0 }, nicknameModalInputDisabled: { opacity: 0.6, color: C.muted }, nicknameModalCharCount: { color: C.muted, fontSize: 11, fontWeight: '700' }, nicknameModalButtonGroup: { gap: 10, marginTop: 4 },
+    contactBackdrop: { flex: 1, backgroundColor: 'rgba(20, 19, 35, 0.6)' }, contactScroll: { flexGrow: 1, justifyContent: 'center', padding: 20 }, contactPanel: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: C.white, borderRadius: 22, padding: 24, gap: 18, borderWidth: 1, borderColor: C.edge }, contactTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, contactIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: C.coral, alignItems: 'center', justifyContent: 'center' }, contactClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, contactHeading: { gap: 7 }, contactTitle: { color: C.ink, fontSize: 26, lineHeight: 32, fontWeight: '900' }, contactField: { gap: 8 }, contactInput: { minHeight: 150, paddingTop: 14 }, contactCount: { color: C.muted, fontSize: 12, textAlign: 'right' }, contactError: { color: C.errorInk, fontSize: 13, lineHeight: 19, fontWeight: '700' }, nicknameModalBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'flex-end' }, nicknameModalContainer: { backgroundColor: C.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '85%', maxWidth: 500, alignSelf: 'center', width: '95%', overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.25, shadowRadius: 12, elevation: 8 }, nicknameModalHeader: { paddingTop: 12, paddingHorizontal: 20, paddingBottom: 16, gap: 10 }, nicknameModalHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255, 255, 255, 0.4)', alignSelf: 'center', marginBottom: 8 }, nicknameModalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 }, nicknameModalIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: 'rgba(255, 255, 255, 0.15)', alignItems: 'center', justifyContent: 'center' }, nicknameModalTitle: { color: C.onPrimary, fontSize: 20, fontWeight: '900', marginBottom: 2 }, nicknameModalSubtitle: { color: 'rgba(255, 255, 255, 0.90)', fontSize: 13, fontWeight: '500' }, nicknameModalCloseBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }, nicknameModalContent: { flexGrow: 0, flexShrink: 1, paddingBottom: 8 }, nicknameModalBody: { padding: 18, gap: 14 }, nicknameModalInputContainer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: C.field, borderRadius: 14, borderWidth: 1, borderColor: C.border }, nicknameModalInput: { flex: 1, color: C.ink, fontSize: 15, fontWeight: '700', paddingVertical: 0 }, nicknameModalInputDisabled: { opacity: 0.6, color: C.muted }, nicknameModalCharCount: { color: C.muted, fontSize: 11, fontWeight: '700' }, nicknameModalButtonGroup: { gap: 10, marginTop: 4 },
     coffeeToast: { position: 'absolute', bottom: 24, left: 16, right: 16, alignSelf: 'center', maxWidth: 480, minHeight: 54, borderRadius: 16, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 12, elevation: 10, shadowColor: '#000000', shadowOpacity: .2, shadowOffset: { width: 0, height: 4 }, shadowRadius: 12, zIndex: 100 }, coffeeToastText: { color: C.white, fontSize: 15, fontWeight: '800', textAlign: 'center' },
     safe: { flex: 1, backgroundColor: C.cream }, wakeBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.12)', alignItems: 'center', justifyContent: 'center' }, wakeSpinner: { width: 68, height: 68, borderRadius: 18, backgroundColor: C.white, borderWidth: 1, borderColor: C.edge, alignItems: 'center', justifyContent: 'center' }, container: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
     nav: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, brand: { flexDirection: 'row', alignItems: 'center', gap: 9 }, brandMark: { width: 36, height: 36, borderRadius: 12, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }, brandMarkText: { color: C.heroAccent, fontSize: 24, fontWeight: '900' }, brandText: { fontSize: 22, fontWeight: '900', color: C.ink, letterSpacing: -1 }, nicknameDisplay: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, shadowColor: '#292543', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.18, shadowRadius: 10, elevation: 4 }, nicknameText: { color: C.onPrimary, fontSize: 14, fontWeight: '900', letterSpacing: 0.5 }, navRight: { flexDirection: 'row', gap: 4, alignItems: 'center' }, navRightCompact: { gap: 0 }, navButton: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 8 }, navButtonCompact: { minWidth: 40, paddingHorizontal: 4 }, navText: { color: C.purple, fontWeight: '700' }, activeBadge: { height: 32, minWidth: 48, borderRadius: 16, backgroundColor: C.pale, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 9 }, activeBadgeCompact: { height: 30, minWidth: 42, paddingHorizontal: 7 }, onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.success }, activeText: { color: C.ink, fontSize: 13, fontWeight: '900' },
