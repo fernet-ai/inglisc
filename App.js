@@ -18,6 +18,7 @@ import { generateFakeEnglish } from './services/fakeEnglishGenerator';
 import { formatOption } from './services/formatOption';
 import { shuffleWords } from './services/flashcards';
 import MiniGameScreen from './screens/MiniGameScreen';
+import { APK_URL, fetchAvailableUpdate, isAndroidBrowser } from './services/appUpdate';
 import ChampionCelebration from './components/ChampionCelebration';
 import TieBreakRace from './components/TieBreakRace';
 import EliminableOption from './components/OptionEliminationFx';
@@ -122,6 +123,31 @@ function ContactModal({ visible, onClose }) {
   </Modal>;
 }
 
+function AppUpdateBanner() {
+  const [offer, setOffer] = useState(null);
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      if (typeof navigator !== 'undefined' && isAndroidBrowser(navigator.userAgent)) setOffer({ title: 'Scarica l\'app per Android', text: 'Gioca più comodo con l\'app InGliSc!', action: 'Scarica', apkUrl: APK_URL });
+      return undefined;
+    }
+    if (Platform.OS !== 'android') return undefined;
+    let active = true;
+    void fetchAvailableUpdate(APP_VERSION).then(update => {
+      if (active && update) setOffer({ title: 'Nuova versione disponibile', text: `È uscita la versione ${update.version}: aggiorna per avere le ultime novità.`, action: 'Aggiorna', apkUrl: update.apkUrl });
+    });
+    return () => { active = false; };
+  }, []);
+  if (!offer || dismissed) return null;
+  return <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: C.pale }}>
+    <MaterialCommunityIcons name="android" size={28} color={C.purple} />
+    <View style={{ flex: 1, minWidth: 0 }}><Text style={s.playerName}>{offer.title}</Text><Text style={s.helper}>{offer.text}</Text></View>
+    <View style={{ gap: 4, alignItems: 'center' }}>
+      <Pressable accessibilityRole="button" onPress={() => { void Linking.openURL(offer.apkUrl).catch(() => {}); }} style={{ backgroundColor: C.primary, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 14 }}><Text style={{ color: C.onPrimary, fontWeight: '800', fontSize: 13 }}>{offer.action}</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Non ora" onPress={() => setDismissed(true)}><Text style={s.helper}>Non ora</Text></Pressable>
+    </View>
+  </View>;
+}
 function Home({ game, open, onCoffeeThanks, savedNickname }) {
   const { width } = useWindowDimensions();
   const compact = width < 380;
@@ -142,6 +168,7 @@ function Home({ game, open, onCoffeeThanks, savedNickname }) {
   const canJoin = valid && code.trim().length === 6 && !game.busy;
   return <View style={s.homeContent}>
     <ContactModal visible={contactOpen} onClose={() => setContactOpen(false)} />
+    <AppUpdateBanner />
     <LinearGradient colors={C === DARK ? ['#37305F', '#25243E'] : ['#5142A2', '#403A79']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, compact && s.heroCompact]}>
       <View style={s.heroTop}><Text style={s.heroTag}>DHE GREITEST GHEIM</Text><Text style={s.heroSpark}>✳</Text></View>
       <Text style={[s.heroTitle, compact && s.heroTitleCompact]}>Speak English,{"\n"}play <Text style={{ color: C.heroAccent }}>InGliSc!</Text></Text>

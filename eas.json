@@ -11,6 +11,7 @@
     },
     "preview": {
       "distribution": "internal",
+      "autoIncrement": true,
       "android": { "buildType": "apk" },
       "env": { "EXPO_PUBLIC_SERVER_URL": "https://inglisc-be.pierluigi-liguori97.workers.dev" }
     },
