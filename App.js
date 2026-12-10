@@ -18,6 +18,10 @@ import { generateFakeEnglish } from './services/fakeEnglishGenerator';
 import { formatOption } from './services/formatOption';
 import { shuffleWords } from './services/flashcards';
 import MiniGameScreen from './screens/MiniGameScreen';
+import ChampionCelebration from './components/ChampionCelebration';
+import TieBreakRace from './components/TieBreakRace';
+import EliminableOption from './components/OptionEliminationFx';
+import { MiniGameAnswerButtons, MiniGameFeedbackFrame, MiniGameIntro, MiniGameQuestionCard, MiniGameTimer } from './components/MiniGameUI';
 
 const LIGHT = { ink: '#202340', muted: '#626681', purple: '#5844C5', primary: '#5844C5', onPrimary: '#FFFFFF', pale: '#EDE9FF', cream: '#F8F6F0', yellow: '#FFDF78', heroAccent: '#FFDF78', green: '#D6F2DE', dictionaryFound: '#EAF6EC', dictionaryFoundBorder: '#C2DEC7', dictionaryMissing: '#FFF7DB', dictionaryMissingBorder: '#E6D58A', coral: '#FFE4DD', coffee: '#D8B18C', coffeeInk: '#38291F', white: '#FFFFFF', border: '#DFDDE8', field: '#FAF9FC', edge: '#EEECF2', divider: '#F0EFF4', subtle: '#F1F0F5', discarded: '#F2F1F3', errorInk: '#7B2D23', placeholder: '#85879A', success: '#39845B', successBorder: '#B6DFBF', heroTag: '#DAD3FF', heroText: '#F0EDFF', hint: '#FFF0D8', hintBorder: '#D99538', hintLetter: '#F3D19A', hintText: '#76501C', hintLabel: '#8C5A16', gift: '#FFF8E9', giftBorder: '#E8D8B7', giftIcon: '#F5E9CE' };
 const DARK = { ink: '#F4F2FA', muted: '#B9BCD0', purple: '#B9AAFF', primary: '#7060D8', onPrimary: '#FFFFFF', pale: '#302B49', cream: '#171720', yellow: '#2D6664', heroAccent: '#BFE6D8', green: '#203C2D', dictionaryFound: '#24382C', dictionaryFoundBorder: '#3D6248', dictionaryMissing: '#3D3824', dictionaryMissingBorder: '#66582E', coral: '#482A28', coffee: '#D8B18C', coffeeInk: '#38291F', white: '#23232E', border: '#454554', field: '#2D2D39', edge: '#353541', divider: '#393945', subtle: '#33333F', discarded: '#30303A', errorInk: '#FFB7A9', placeholder: '#A8A9B8', success: '#77D69A', successBorder: '#3D6248', heroTag: '#E1DBFF', heroText: '#F5F2FF', hint: '#493923', hintBorder: '#D99538', hintLetter: '#6A4B27', hintText: '#F6D6A2', hintLabel: '#F6C779', gift: '#3D3824', giftBorder: '#66582E', giftIcon: '#51472D' };
@@ -497,7 +501,7 @@ function Choices({ game, snap }) {
       const isCorrectKnown = master && known && o.text === known;
       const locked = !canChoose || discarded || hinted || (phase === 'discard' && isCorrectKnown);
       const chosenBy = r.initialChoices.filter(c => c.optionId === o.id).map(c => nameOf(snap, c.playerId));
-      return <Pressable key={o.id} accessibilityRole="radio" accessibilityState={{ checked: selection === o.id, disabled: !!locked }} disabled={!!locked} onPress={() => { setSelected(o.id); void playUiSound('tap'); }} style={[s.option, selection === o.id && s.optionSelected, discarded && s.optionDiscarded, hinted && { backgroundColor: C.hint, borderColor: C.hintBorder, borderWidth: 2 }, isCorrectKnown && s.optionCorrectKnown]}><View style={[s.optionLetter, hinted && { backgroundColor: C.hintLetter }]}><Text style={[s.optionLetterText, hinted && { color: C.hintText }]}>{String.fromCharCode(65 + i)}</Text></View><View style={{ flex: 1, minWidth: 0 }}><Text style={[s.optionText, discarded && s.strike, hinted && { color: C.hintText }]}>{formatOption(o.text)}</Text>{chosenBy.length > 0 && <Text style={[s.optionMeta, hinted && { color: C.hintText }]}>Scelta iniziale: {chosenBy.join(', ')}</Text>}{discarded && <Text style={s.optionMeta}>Scartata</Text>}{hinted && <Text style={[s.optionHintedLabel, { color: C.hintLabel }]}>REGALO · SICURAMENTE SBAGLIATA</Text>}{isCorrectKnown && <Text style={s.optionMeta}>La tua risposta corretta</Text>}</View>{selection === o.id && <MaterialCommunityIcons name="check-circle" size={22} color={C.purple} />}</Pressable>;
+      return <EliminableOption key={o.id} fxId={`${r.id}-${o.id}`} kind={master ? null : discarded ? 'discard' : hinted ? 'hint' : null}><Pressable accessibilityRole="radio" accessibilityState={{ checked: selection === o.id, disabled: !!locked }} disabled={!!locked} onPress={() => { setSelected(o.id); void playUiSound('tap'); }} style={[s.option, selection === o.id && s.optionSelected, discarded && s.optionDiscarded, hinted && { backgroundColor: C.hint, borderColor: C.hintBorder, borderWidth: 2 }, isCorrectKnown && s.optionCorrectKnown]}><View style={[s.optionLetter, hinted && { backgroundColor: C.hintLetter }]}><Text style={[s.optionLetterText, hinted && { color: C.hintText }]}>{String.fromCharCode(65 + i)}</Text></View><View style={{ flex: 1, minWidth: 0 }}><Text style={[s.optionText, discarded && s.strike, hinted && { color: C.hintText }]}>{formatOption(o.text)}</Text>{chosenBy.length > 0 && <Text style={[s.optionMeta, hinted && { color: C.hintText }]}>Scelta iniziale: {chosenBy.join(', ')}</Text>}{discarded && <Text style={s.optionMeta}>Scartata</Text>}{hinted && <Text style={[s.optionHintedLabel, { color: C.hintLabel }]}>REGALO · SICURAMENTE SBAGLIATA</Text>}{isCorrectKnown && <Text style={s.optionMeta}>La tua risposta corretta</Text>}</View>{selection === o.id && <MaterialCommunityIcons name="check-circle" size={22} color={C.purple} />}</Pressable></EliminableOption>;
     })}
     {phase === 'discard' && master && !known && <Notice color={C.yellow}>La soluzione non è disponibile su questo dispositivo. Ricorda quale hai indicato: il server impedirà di scartarla.</Notice>}
     {phase === 'initial-choices' && !master && !done && <Button title="Invia la scelta" disabled={!selection || game.busy} onPress={() => game.action('initial-choice', { optionId: selection })} />}
@@ -514,8 +518,9 @@ function RoundResult({ game, snap }) {
   const saved = game.memo.some(w => w.prompt === r.prompt && w.text === correct);
   const myGuess = r.guesses.find(guess => guess.playerId === snap.me);
   const myFinalAnswer = myGuess ? optionOf(r, myGuess.finalOptionId) : null;
+  const roundFeedback = myGuess ? { kind: myGuess.correct ? 'correct' : 'wrong', key: `${snap.round.id}-${r.number}` } : null;
   return <>
-    <Card>
+    <MiniGameFeedbackFrame theme={C} feedback={roundFeedback} radius={8}><Card>
       <Heading eyebrow={`MANCHE ${r.number} COMPLETATA`} title="La risposta era…" subtitle="Ecco come sono andate le scelte." />
       <Text style={s.resultPrompt}>Parola da tradurre: {r.prompt}</Text>
       <View style={[s.resultAnswerCard, s.resultCorrectCard]}>
@@ -536,7 +541,7 @@ function RoundResult({ game, snap }) {
       {r.guesses.map(g => <View key={g.playerId} style={s.resultRow}><View style={s.resultCopy}><View style={s.resultNameRow}><Text style={s.playerName}>{nameOf(snap, g.playerId)}</Text>{g.playerId === snap.me && <View style={s.youBadge}><Text style={s.youBadgeText}>(tu)</Text></View>}</View><Text style={s.body}>{formatOption(optionOf(r, g.initialOptionId))} → {formatOption(optionOf(r, g.finalOptionId))} · {g.changed ? 'cambiata' : 'invariata'} · {g.correct ? 'corretta' : 'errata'}</Text></View><Text style={s.points}>+{g.points}</Text></View>)}
       <View style={s.resultRow}><View style={[s.resultNameRow, s.resultCopy]}><Text style={s.playerName}>{nameOf(snap, r.wordmasterId)} · paroliere</Text>{r.wordmasterId === snap.me && <View style={s.youBadge}><Text style={s.youBadgeText}>(tu)</Text></View>}</View><Text style={s.points}>+{r.wordmasterPoints}</Text></View>
       <Button kind="secondary" icon="bookmark-outline" title={saved ? 'Salvata nel memo' : 'Salva nel memo'} disabled={saved} onPress={() => game.saveWord(r)} />
-    </Card>
+    </Card></MiniGameFeedbackFrame>
     <Scoreboard snap={snap} />
     <Card>{snap.hostId === snap.me ? <Button title={r.number === (snap.roundCount || snap.totalRounds || 3) ? 'Mostra la classifica' : 'Prossima manche'} icon="arrow-right" disabled={game.busy} onPress={() => game.action('advance')} /> : <Notice>Il creatore farà avanzare la partita.</Notice>}</Card>
   </>;
@@ -574,6 +579,17 @@ function Waiting({ game, snap }) {
 function TieBreak({ game, snap }) {
   const tie = snap.tieBreak;
   const [seconds, setSeconds] = useState(tie?.remainingSeconds || 0);
+  const [fxFeedback, setFxFeedback] = useState(null);
+  const myScore = tie?.scores.find(entry => entry.playerId === snap.me)?.score;
+  const lastScore = useRef({ number: tie?.number, score: myScore });
+  useEffect(() => {
+    const last = lastScore.current;
+    if (tie && last.number === tie.number && myScore !== undefined && last.score !== undefined && myScore !== last.score) {
+      const points = myScore - last.score;
+      setFxFeedback({ kind: points > 0 ? 'correct' : 'wrong', points, key: Date.now() });
+    }
+    lastScore.current = { number: tie?.number, score: myScore };
+  }, [tie?.number, myScore]);
   useEffect(() => {
     if (!tie) return undefined;
     const update = () => setSeconds(Math.max(0, Math.ceil((tie.endsAt - Date.now()) / 1000)));
@@ -583,36 +599,61 @@ function TieBreak({ game, snap }) {
   }, [tie?.endsAt, tie?.number]);
   if (!tie) return <Notice>Prepariamo lo spareggio…</Notice>;
   const participant = tie.participantIds.includes(snap.me);
-  const sortedScores = [...tie.scores].sort((a, b) => b.score - a.score);
   const answer = correct => game.action('tie-break-answer', { cardId: tie.card.id, correct });
-  return <><Card>
-    <Heading eyebrow={`SPAREGGIO · SFIDA ${tie.number}`} title="Si decide tutto qui" subtitle={participant ? 'Valuta ogni traduzione: +1 se corretta, −2 se sbagliata. Vince chi ha più punti allo scadere.' : `I giocatori in parità si sfidano. Segui i punteggi di ${tie.scores.map(entry => entry.nickname).join(' e ')}.`} />
-    <View accessibilityLiveRegion="polite" style={s.tieBreakTimer}><View style={s.rowBetween}><Text style={s.tieBreakTimerLabel}>TEMPO</Text><Text style={s.tieBreakTimerValue}>{seconds}s</Text></View><View style={s.tieBreakTrack}><View style={[s.tieBreakTrackFill, { width: `${Math.min(100, (seconds / 60) * 100)}%` }]} /></View></View>
-    <Text style={s.eyebrow}>PUNTEGGI LIVE</Text><View style={s.tieBreakScores}>{sortedScores.map((entry, index) => <View key={entry.playerId} style={[s.tieBreakScore, entry.playerId === snap.me && s.tieBreakScoreMine]}><View style={s.tieBreakScoreName}><Text style={s.tieBreakScoreRank}>{index + 1}</Text><Text numberOfLines={1} style={s.playerName}>{entry.nickname}{entry.playerId === snap.me ? ' (tu)' : ''}</Text></View><Text style={s.tieBreakScorePoints}>{entry.score}</Text></View>)}</View>
-  </Card>
-  {participant && tie.card ? <Card style={s.tieBreakQuestionCard}>
-    <LinearGradient colors={C === DARK ? ['#5142A2', '#37305F'] : ['#5142A2', '#403A79']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.tieBreakQuestionHeader}>
-      <View style={s.tieBreakQuestionIcon}><MaterialCommunityIcons name="cards-playing-outline" size={24} color={C.heroAccent} /></View>
-      <View style={{ flex: 1 }}><Text style={s.tieBreakQuestionEyebrow}>SFIDA DI PAROLE</Text><Text style={s.tieBreakQuestionTitle}>Sì o no?</Text></View>
-      <View style={s.tieBreakPointBadge}><Text style={s.tieBreakPointBadgeText}>+1 / −2</Text><Text style={s.tieBreakPointBadgeLabel}>PUNTI</Text></View>
-    </LinearGradient>
-    <View style={s.tieBreakQuestionBody}>
-      <View style={s.tieBreakTermCard}><Text style={s.tieBreakTermLabel}>PAROLA ITALIANA</Text><Text style={s.tieBreakPrompt}>{tie.card.prompt}</Text></View>
-      <View style={s.tieBreakArrow}><View style={s.tieBreakArrowLine} /><View style={s.tieBreakArrowIcon}><MaterialCommunityIcons name="arrow-down" size={19} color={C.purple} /></View><View style={s.tieBreakArrowLine} /></View>
-      <View style={[s.tieBreakTermCard, s.tieBreakTranslationCard]}><Text style={s.tieBreakTermLabel}>TRADUZIONE PROPOSTA</Text><Text style={s.tieBreakOption}>{formatOption(tie.card.option)}</Text></View>
-      <Text style={s.tieBreakQuestionPrompt}>È la traduzione giusta?</Text>
-      <View style={s.tieBreakAnswers}>
-        <Pressable accessibilityRole="button" accessibilityLabel="No, la traduzione è sbagliata. Meno due punti." disabled={game.busy || seconds <= 0} onPress={() => answer(false)} style={({ pressed }) => [s.tieBreakAnswer, s.tieBreakNo, (pressed || game.busy || seconds <= 0) && s.pressed]}><View style={s.tieBreakAnswerIconNo}><MaterialCommunityIcons name="close" size={19} color={C.errorInk} /></View><View><Text style={[s.tieBreakAnswerText, { color: C.errorInk }]}>NO</Text><Text style={s.tieBreakAnswerPoints}>−2 punti</Text></View></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Sì, la traduzione è corretta. Più uno punto." disabled={game.busy || seconds <= 0} onPress={() => answer(true)} style={({ pressed }) => [s.tieBreakAnswer, s.tieBreakYes, (pressed || game.busy || seconds <= 0) && s.pressed]}><View style={s.tieBreakAnswerIconYes}><MaterialCommunityIcons name="check" size={19} color={C.success} /></View><View><Text style={[s.tieBreakAnswerText, { color: C.success }]}>SÌ</Text><Text style={s.tieBreakAnswerPoints}>+1 punto</Text></View></Pressable>
+  return <>
+    <MiniGameIntro
+      theme={C}
+      eyebrow={`SPAREGGIO · SFIDA ${tie.number}`}
+      title="Si decide tutto qui"
+      subtitle={participant ? 'Valuta ogni traduzione: +1 se corretta, −2 se sbagliata. Vince chi ha più punti allo scadere.' : `I giocatori in parità si sfidano. Segui i punteggi di ${tie.scores.map(entry => entry.nickname).join(' e ')}.`}
+      rules={[
+        { value: '+1', label: 'se indovini' },
+        { value: '−2', label: 'se sbagli', negative: true },
+        { value: '60s', label: 'per decidere' },
+      ]}
+    />
+    <Card>
+      <View style={s.rowBetween}>
+        <Text style={s.eyebrow}>PUNTEGGI LIVE</Text>
+        <MiniGameTimer theme={C} seconds={seconds} />
       </View>
-    </View>
-  </Card> : participant ? <Notice>Carte completate: attendi la fine del tempo.</Notice> : <Notice>Lo spareggio è in corso: i tuoi punti non cambiano.</Notice>}
+      <TieBreakRace theme={C} scores={tie.scores} me={snap.me} seconds={seconds} />
+    </Card>
+    {participant && tie.card ? <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+      <MiniGameQuestionCard theme={C} feedback={fxFeedback} card={{ ...tie.card, option: formatOption(tie.card.option) }} />
+      <Text style={{ color: C.muted, fontSize: 12, textAlign: 'center', fontWeight: '600', minHeight: 24, paddingTop: 5 }}>Scegli Sì o No</Text>
+      <MiniGameAnswerButtons theme={C} onAnswer={answer} disabled={game.busy || seconds <= 0} />
+    </View> : participant ? <Notice>Carte completate: attendi la fine del tempo.</Notice> : <Notice>Lo spareggio è in corso: i tuoi punti non cambiano.</Notice>}
   </>;
 }
-function GameResult({ game, snap }) { return <><Card><Heading eyebrow="PARTITA COMPLETATA" title="La classifica! 🏆" subtitle={`${snap.roundCount || snap.totalRounds || 3} manche, tante parole. Ecco il podio.`} />{(snap.ranking || []).map(p => <View key={p.playerId} style={s.rankRow}><Text style={s.rank}>#{p.rank}</Text><Text style={[s.playerName, { flex: 1 }]}>{nameOf(snap, p.playerId)}{p.playerId === snap.me ? ' (tu)' : ''}</Text><Text style={s.score}>{p.score} pt</Text></View>)}{snap.ranking && new Set(snap.ranking.map(p => p.rank)).size < snap.ranking.length && <Text style={s.helper}>A pari punti corrisponde la stessa posizione.</Text>}</Card>
-  {snap.tieBreakResult && <Notice color={C.green}>{nameOf(snap, snap.tieBreakWinnerId)} vince lo spareggio con {snap.tieBreakResult.scores.find(entry => entry.playerId === snap.tieBreakWinnerId)?.score ?? 0} punti e si aggiudica il primo posto!</Notice>}
-  <Card><Text style={s.sectionTitle}>Parole della partita</Text>{snap.results.map(r => <View key={r.number} style={s.resultRow}><View style={{ flex: 1 }}><Text style={s.playerName}>{r.prompt} → {formatOption(optionOf(r, r.correctOptionId))}</Text><Text style={s.helper}>Manche {r.number}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`Salva ${r.prompt} nel memo`} onPress={() => game.saveWord(r)} style={s.iconButton}><MaterialCommunityIcons name={game.memo.some(w => w.prompt === r.prompt && w.text === optionOf(r, r.correctOptionId)) ? 'bookmark-check' : 'bookmark-plus-outline'} size={24} color={C.purple} /></Pressable></View>)}</Card>
-  <Card>{snap.hostId === snap.me ? <Button title="Giochiamo ancora" icon="refresh" disabled={game.busy} onPress={() => game.action('rematch')} /> : <Notice>Il creatore può iniziare una rivincita nella stessa lobby.</Notice>}</Card></>; }
+function GameResult({ game, snap }) {
+  const tieBreakScoreOf = playerId => snap.tieBreakResult?.scores.find(entry => entry.playerId === playerId)?.score;
+  const tieBreakScore = tieBreakScoreOf(snap.tieBreakWinnerId);
+  const seen = new Set();
+  const gameWords = [
+    ...snap.results.map(r => ({ prompt: r.prompt, text: formatOption(optionOf(r, r.correctOptionId)), label: `Manche ${r.number}` })),
+    ...(snap.tieBreakResult?.wordsByPlayer?.[snap.me] || []).map(word => ({ prompt: word.prompt, text: word.text, label: 'Spareggio' })),
+  ].map((word, index) => ({ ...word, key: `${index}-${word.prompt}` })).filter(word => {
+    const id = `${word.prompt}\u0000${word.text}`.toLocaleLowerCase();
+    return seen.has(id) ? false : (seen.add(id), true);
+  });
+  const iAmChampion = (snap.ranking || []).some(player => player.playerId === snap.me && player.rank === 1);
+  return <>
+    {iAmChampion && <ChampionCelebration height={520} subtitle={snap.tieBreakResult ? 'Hai vinto anche lo spareggio!' : 'Primo in classifica'} />}
+    <Card>
+      <Heading eyebrow="PARTITA COMPLETATA" title="La classifica! 🏆" subtitle={`${snap.roundCount || snap.totalRounds || 3} manche, tante parole. Ecco il podio.`} />
+      {(snap.ranking || []).map(player => <View key={player.playerId} style={s.rankRow}>
+        <Text style={s.rank}>#{player.rank}</Text>
+        <Text style={[s.playerName, { flex: 1 }]}>{nameOf(snap, player.playerId)}{player.playerId === snap.me ? ' (tu)' : ''}</Text>
+        <Text style={s.score}>{player.score} pt{tieBreakScoreOf(player.playerId) !== undefined ? ` (${tieBreakScoreOf(player.playerId)})` : ''}</Text>
+      </View>)}
+      {snap.ranking && new Set(snap.ranking.map(player => player.rank)).size < snap.ranking.length && <Text style={s.helper}>A pari punti corrisponde la stessa posizione.</Text>}
+    </Card>
+    {snap.tieBreakResult && <Notice color={C.green}>{nameOf(snap, snap.tieBreakWinnerId)} vince lo spareggio con {tieBreakScore ?? 0} punti e si aggiudica il primo posto!</Notice>}
+    <Card><Text style={s.sectionTitle}>Parole della partita</Text><ScrollView style={{ maxHeight: 320 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>{gameWords.map(word => <View key={word.key} style={s.resultRow}><View style={{ flex: 1 }}><Text style={s.playerName}>{word.prompt} → {word.text}</Text><Text style={s.helper}>{word.label}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`Salva ${word.prompt} nel memo`} onPress={() => game.saveWord({ prompt: word.prompt, text: word.text })} style={s.iconButton}><MaterialCommunityIcons name={game.memo.some(w => w.prompt === word.prompt && w.text === word.text) ? 'bookmark-check' : 'bookmark-plus-outline'} size={24} color={C.purple} /></Pressable></View>)}</ScrollView></Card>
+    <Card>{snap.hostId === snap.me ? <Button title="Giochiamo ancora" icon="refresh" disabled={game.busy} onPress={() => game.action('rematch')} /> : <Notice>Il creatore può iniziare una rivincita nella stessa lobby.</Notice>}</Card>
+  </>;
+}
 
 function Game({ game, theme }) {
   const [startedMiniGameRoundId, setStartedMiniGameRoundId] = useState(null);
