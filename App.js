@@ -631,12 +631,14 @@ function TieBreak({ game, snap }) {
   const [seconds, setSeconds] = useState(tie?.remainingSeconds || 0);
   const [fxFeedback, setFxFeedback] = useState(null);
   const myScore = tie?.scores.find(entry => entry.playerId === snap.me)?.score;
+  const settleRef = useRef(null);
   const lastScore = useRef({ number: tie?.number, score: myScore });
   useEffect(() => {
     const last = lastScore.current;
     if (tie && last.number === tie.number && myScore !== undefined && last.score !== undefined && myScore !== last.score) {
       const points = myScore - last.score;
       setFxFeedback({ kind: points > 0 ? 'correct' : 'wrong', points, key: Date.now() });
+      settleRef.current?.(points > 0);
     }
     lastScore.current = { number: tie?.number, score: myScore };
   }, [tie?.number, myScore]);
@@ -659,20 +661,34 @@ function TieBreak({ game, snap }) {
   const participant = tie.participantIds.includes(snap.me);
   // Cards already answered are skipped locally, so the next one appears without waiting for the server.
   const currentCard = [tie.card, ...(tie.upcoming || [])].filter(Boolean).find(card => !answeredIds[card.id]) || null;
+  // The card stays until the server confirms the points, then the feedback plays and it flies out quickly.
   const answer = correct => {
     const card = currentCard;
     if (!card || flying.current || seconds <= 0) return;
     flying.current = true;
     const gen = generation.current;
-    swipe.flyOut(correct, 0, () => {
-      setAnsweredIds(previous => ({ ...previous, [card.id]: true }));
-      swipe.reset();
-      flying.current = false;
-    });
+    let timer = null;
+    const settle = isRight => {
+      if (settleRef.current !== settle) return;
+      settleRef.current = null;
+      clearTimeout(timer);
+      swipe.flyOut(correct, isRight ? 80 : 180, () => {
+        setAnsweredIds(previous => ({ ...previous, [card.id]: true }));
+        swipe.reset();
+        flying.current = false;
+      }, 130);
+    };
+    settleRef.current = settle;
+    timer = setTimeout(() => settle(true), 1500);
     answerQueue.current = answerQueue.current.then(async () => {
       if (gen !== generation.current) return;
       const ok = await game.action('tie-break-answer', { cardId: card.id, correct });
-      if (!ok && gen === generation.current) { generation.current += 1; setAnsweredIds({}); }
+      if (!ok && gen === generation.current && settleRef.current === settle) {
+        settleRef.current = null;
+        clearTimeout(timer);
+        swipe.reset();
+        flying.current = false;
+      }
     });
   };
   answerRef.current = answer;
@@ -696,7 +712,7 @@ function TieBreak({ game, snap }) {
       <TieBreakRace theme={C} scores={tie.scores} me={snap.me} seconds={seconds} />
     </Card>
     {participant && tie.card ? !currentCard ? <Notice>Carico la prossima carta…</Notice> : <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }}>
-      <MiniGameQuestionCard theme={C} feedback={fxFeedback} gestureProps={swipe.gestureProps} animatedStyle={swipe.animatedStyle} card={{ ...currentCard, option: formatOption(currentCard.option) }} />
+      <MiniGameQuestionCard theme={C} fast feedback={fxFeedback} gestureProps={swipe.gestureProps} animatedStyle={swipe.animatedStyle} card={{ ...currentCard, option: formatOption(currentCard.option) }} />
       <Text style={{ color: C.muted, fontSize: 12, textAlign: 'center', fontWeight: '600', minHeight: 24, paddingTop: 5 }}>Scegli Sì o No</Text>
       <MiniGameAnswerButtons theme={C} onAnswer={answer} disabled={seconds <= 0} />
     </View> : participant ? <Notice>Carte completate: attendi la fine del tempo.</Notice> : <Notice>Lo spareggio è in corso: i tuoi punti non cambiano.</Notice>}

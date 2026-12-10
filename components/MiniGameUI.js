@@ -82,7 +82,7 @@ export function MiniGameTimer({ theme, seconds }) {
   );
 }
 
-export function MiniGameQuestionCard({ theme, card, gestureProps, animatedStyle, feedback }) {
+export function MiniGameQuestionCard({ theme, card, gestureProps, animatedStyle, feedback, fast = false }) {
   const { width } = useWindowDimensions();
   const compact = width < 380;
   const colors = useMemo(() => getMiniGameColors(theme), [theme]);
@@ -93,7 +93,7 @@ export function MiniGameQuestionCard({ theme, card, gestureProps, animatedStyle,
   useEffect(() => {
     if (!feedback) return;
     fx.setValue(0);
-    Animated.timing(fx, { toValue: 1, duration: feedback.kind === 'wrong' ? 900 : 800, useNativeDriver: useNative }).start();
+    Animated.timing(fx, { toValue: 1, duration: fast ? 480 : feedback.kind === 'wrong' ? 900 : 800, useNativeDriver: useNative }).start();
   }, [feedback?.key]);
 
   const shake = feedback?.kind === 'wrong'

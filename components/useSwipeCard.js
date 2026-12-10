@@ -94,12 +94,12 @@ export default function useSwipeCard({ onSwipe, enabled = true, screenWidth = 44
   const rotate = panX.interpolate({ inputRange: [-200, 0, 200], outputRange: ['-9deg', '0deg', '9deg'], extrapolate: 'clamp' });
 
   // Slides the card off screen (after an optional delay) and calls `done` when finished.
-  const flyOut = (saidCorrect, delay = 0, done) => {
+  const flyOut = (saidCorrect, delay = 0, done, duration = 210) => {
     Animated.sequence([
       Animated.delay(delay),
       Animated.parallel([
-        Animated.timing(panX, { toValue: (saidCorrect ? 1 : -1) * Math.max(screenWidth, 440), duration: 210, useNativeDriver: native }),
-        Animated.timing(panY, { toValue: -18, duration: 210, useNativeDriver: native }),
+        Animated.timing(panX, { toValue: (saidCorrect ? 1 : -1) * Math.max(screenWidth, 440), duration, useNativeDriver: native }),
+        Animated.timing(panY, { toValue: -18, duration, useNativeDriver: native }),
       ]),
     ]).start(() => done?.());
   };
